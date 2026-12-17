@@ -1,0 +1,92 @@
+<!doctype html><meta charset=utf-8><link rel="icon" href="data:,"><title>T37 • Vandalur Forest</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101f1c;color:#f6f2df;font:16px/1.45 Segoe UI,Arial;overflow:hidden}#view{position:absolute;inset:0}#cover,#end{position:absolute;inset:0;background:linear-gradient(90deg,#091a17fa,#091a17d6 27%,transparent 66%);padding:9vh 6vw;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}h1{font:normal clamp(56px,7.6vw,136px)/.92 Georgia;margin:3vh 0;letter-spacing:-.055em}em,b{color:#ffb75f}small,label{font:bold 12px monospace;letter-spacing:2px;color:#a4dfc8}p{max-width:425px;margin:1vh 0 3vh;color:#e0e7dd}button{cursor:pointer;border:1px solid #ffffff65;padding:14px 21px;border-radius:5px;background:#112b28bb;color:white;font:bold 15px Segoe UI;margin:5px 6px 5px 0}button:first-child,button:hover{background:#ffb75f;color:#16211c;border-color:#ffb75f}button:disabled{opacity:.5}footer{margin-top:4vh;color:#c4d2c9;font-size:13px}aside{position:absolute;right:0;top:0;width:29%;height:100%;padding:2.6vh 2vw;background:#10241f;overflow:auto;font-size:clamp(13px,1.12vw,19px)}#map{width:100%;max-width:43vh;display:block;margin:2vh auto;cursor:crosshair;border:1px solid #668178}h2{font:normal 2em Georgia;margin:1vh 0}#bar{position:absolute;left:0;top:0;width:71%;padding:3vh 3vw 7vh;background:linear-gradient(#081815df,transparent)}#clock{float:right;font:26px monospace}#foot{position:absolute;bottom:0;padding:7vh 3vw 3vh;width:71%;background:linear-gradient(transparent,#071811ef)}#line{height:4px;background:#ffb75f;margin-top:16px} [hidden]{display:none!important}#arrow{font:bold 32px Arial;display:inline-block;color:#ffb75f;margin-right:12px}hr{border:0;border-top:1px solid #ffffff30;margin:2vh 0}#pause{position:absolute;top:43%;left:30%;background:#10241f;padding:24px}
+
+#view{cursor:grab}#bar,#foot{pointer-events:none;width:100%;text-shadow:0 1px 5px #000}#bar{padding:4vh 4vw 9vh}#foot{padding:8vh 4vw 3vh;font-size:13px}
+aside{top:auto;bottom:3vh;right:2vw;width:21vw;height:auto;padding:14px 16px;background:#081813cf;border:1px solid #ffffff36;border-radius:14px;font-size:13px;max-height:76vh}
+aside h2,aside hr,aside>br{display:none}aside label{font-size:10px}#map{margin:9px auto;max-width:27vh;border-radius:8px}#order,#status,#score{margin-top:6px}
+#home{padding:5px 10px;font-size:12px}#line{width:100%;max-width:60vw;height:2px}
+.film aside,.film #foot,.solo aside>label,.solo aside>b,.solo aside>span,.solo #status{display:none}
+.solo aside{width:18vw}#quality{color:#e4e8dc;border:1px solid #ffffff47;border-radius:5px;padding:6px 15px;background:#112420}
+#cover{background:linear-gradient(90deg,#051515fa 0%,#071c1ed4 28%,transparent 61%);padding-left:5vw}
+#cover h1{font-size:clamp(48px,7vw,120px)}#cover p{max-width:36vw}#cover footer{margin-top:2vh}
+#cover button{padding:11px 16px}
+#hud:before,#cover:before{content:'';position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 12vw #160d073a}
+#pause{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(510px,94vw);max-height:95vh;overflow:auto;border:1px solid #9fe0c252;border-radius:16px;box-shadow:0 0 0 150vmax #030f15a8;z-index:5}
+#pause p{font-size:14px;max-width:none;margin:14px 0}
+#quick{position:absolute;top:calc(4vh + 40px);right:4vw;z-index:2}#quick button{font-size:12px;padding:6px 10px}
+#toast{pointer-events:none;position:absolute;top:24%;left:50%;transform:translateX(-50%);background:#092b25df;color:#cdf8e8;padding:8px 16px;border-radius:25px;z-index:1}
+#meters,#waterBar,#summary,#steps{display:flex;align-items:center;gap:10px}#meters,#waterBar{margin-top:8px}#meters i,#waterBar i{width:145px;height:6px;border-radius:5px;overflow:hidden;background:#dae2dc47}u{display:block;height:100%;background:#86e6c6}#meters span{margin-left:12px;color:#dde4db}
+#steps{gap:4px;margin:8px 0}#steps i{flex:1;height:6px;border-radius:3px;background:#63706c}#steps .confirmed{background:#80e8c2}#steps .current{background:#ffc066}#steps .missed{background:repeating-linear-gradient(120deg,#de927c 0 3px,transparent 3px 5px)}
+#summary{justify-content:space-between}#targetInfo{color:#ffc67d;font-weight:600}#order{color:#e1ebe6}
+#home,#status,aside>label,aside>b,aside>span,.cinema aside,.cinema #foot,.film #toast{display:none}
+aside,.solo aside{width:clamp(185px,20vw,310px);max-height:68vh}#map{max-width:32vh}
+#foot{max-width:74vw}#goal{font-size:17px}#line{margin-top:10px}#story{max-width:61vw}
+#cover,#end{overflow:auto;justify-content:safe center}
+@media(max-height:620px){#cover{padding-top:4vh;padding-bottom:4vh}#cover h1{font-size:50px}#cover p{font-size:14px}#map{max-width:26vh}aside{padding:10px;font-size:12px}#toast{top:30%}}
+#studio{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#061514a6,transparent 22%,transparent 75%,#061514d6);padding:4vh 4vw}
+#studio div{position:absolute;bottom:4vh;left:4vw;pointer-events:auto}
+#studio small{display:block;margin-bottom:7px}#studio select{background:#142922;color:white;padding:12px;border-radius:6px;font:15px system-ui}
+#studio button{padding:12px 18px}#inspect{background:#10352f;color:#d5f7e9;border:1px solid #92cbb1}
+#cover{padding-top:3vh;padding-bottom:3vh}#cover h1{margin:1.8vh 0}#cover p{margin-bottom:1.5vh}
+#tour{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:5vh 5vw;background:linear-gradient(transparent 58%,#071a19ee)}
+#tour h2{font:normal clamp(32px,4vw,68px) Georgia;margin:1vh 0 2vh}
+#tourBtn{color:#e1f7e9;background:#16382f;border:1px solid #92cbb1}#tourBtn:hover,#inspect:hover{background:#30584d}
+#cover button{padding:10px 13px}
+#destination,#forecast,#lighting,#cleanView,#savePhoto,.roam #clock,.roam #line,.roam #summary,.roam #steps,.roam #targetInfo,.roam #waterBar,.clean #hud{display:none}
+.roam #forecast,.roam #lighting,.roam #cleanView,.roam #savePhoto{display:inline-block}
+.roam #destination{display:block;width:100%;background:#17352e;color:#ffcd8d;border:1px solid #ffffff35;padding:7px;border-radius:6px}
+.roam #map{cursor:pointer}.roam #quick{top:3vh;max-width:51vw;text-align:right}.roam #bar{padding-right:40vw}
+.roam #chapter{margin:4px 0}.roam #story{max-width:44vw}
+#cover #roam{background:#ffba64;color:#112922}#cover #solo{background:#184439;color:#e3f8ed}
+@media(max-width:1080px){#cover button{font-size:13px;padding:9px 10px}.roam #quick{width:40vw;text-align:right}}
+</style>
+<canvas id=view></canvas>
+<section id=cover><small>CHASE　 /　 2 PLAYERS　 •　 03:00</small><h1>T37<br><em>Vandalur</em></h1><p>One tiger. One rescue commander. Stay awake for three minutes to escape, or land three darts to bring T37 back to Vandalur.</p>
+<div><b>01　Tiger</b>　WASD · Shift sprint · Space jump · V view<br><b>02　Commander</b>　Arrows · Mouse aim · Click fire</div><br>
+<div><button id=start disabled>Loading park…</button> <button onclick="document.getElementById('brief').showModal()">Controls &amp; rules</button> <button id=roam disabled>Free roam</button><button hidden id=solo></button><button hidden id=film></button></div>
+<div><button id=tourBtn disabled>Tour the park</button> <button id=inspect disabled>Explore tiger in 3D</button> <select id=quality><option value="1">Adaptive</option><option value="1.35">Ultra</option><option value=".7">Performance</option></select></div><div style="margin-top:10px"><label>Match weather　<select id=climate><option value="0">Clear</option><option value="1">Mist</option><option value="2">Rain</option></select></label>　<label>Light　<select id=skyTime><option value="0">Morning</option><option value="1">Golden hour</option><option value="2">Moonlight</option><option value="3">Cycle</option></select></label></div><footer>Shared keyboard and mouse　 /　 Split screen　 •　 P pause　 •　 Z fullscreen</footer></section><section hidden id=tour><small>VANDALUR　 /　 SCENIC TOUR　　 <b id=stopNo></b></small><h2 id=landTitle></h2><div><button id=nextStop>Next view →</button><button id=prevStop>← Previous</button><button id=exitTour>Back to game</button></div></section><section hidden id=studio><small>VANDALUR　 /　 T37</small><div><small>DRAG TO ROTATE　 •　 SCROLL TO ZOOM</small><select id=pose><option>Stand</option><option>Walk</option><option>Walk Fast</option><option>Run</option><option value="Howl">Roar</option><option value="Eat">Feed</option><option value="Idle_Lie Prone">Rest</option></select> <button id=freeze>Freeze</button><button id=focus>Full body</button><button id=return>Back to game</button></div></section><section id=hud hidden><div id=quick><button id=forecast>Clear · T</button><button id=lighting>Morning · L</button><button id=cleanView>Hide UI · B</button><button id=savePhoto>Save · J</button><button id=skip>Skip intro ↵</button><button id=soundBtn>Sound on</button><button id=pauseBtn>Pause Ⅱ</button></div><div id=toast hidden></div><div id=bar><span id=clock></span><small id=day></small><h2 id=chapter></h2><div id=story></div></div>
+<div id=foot><label>01 &nbsp; / &nbsp; T37</label><br><span id=arrow>↑</span><b id=goal></b><br><span id=keys hidden>Drag to orbit · Scroll to zoom · W/S Move · E Run · Space Jump · C Crouch · F Drink<br>R Roar · G Growl · X Rest · Swim automatically<br>　 A / D &nbsp; Turn　 Shift &nbsp; Sprint　 V &nbsp; View　 P Pause · M Sound</span><div id=meters><small>STAMINA</small><i><u id=energy></u></i><strong id=power></strong><span>H　Controls</span></div><div id=waterBar hidden>Drinking <i><u id=fill></u></i></div><div id=line></div></div>
+<aside><label>02 &nbsp; / &nbsp; COMMANDER</label><h2>Field map</h2><select id=destination aria-label="Choose a landmark"></select><div id=summary><small>FIELD LOG</small><b id=stage></b></div><div id=steps><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id=targetInfo></div><div id=order></div><canvas id=map width=600 height=600></canvas><b>▲ Tiger　◎ Target</b>　<span style="color:#8de9d1">✚ Guide</span><hr><div id=status></div><hr><div id=score></div><br><button id=home>Exit to title</button></aside></section>
+<div id=pause hidden><small>FIELD GUIDE　 /　 PAUSED</small><h2>Guide T37 home</h2><p>Eight days, 22.5 seconds each. The commander clicks the gold circle. Solo marks it automatically. Walk or stop inside for 0.6 seconds. A dashed ring shows the next stop.</p><p>Confirm at least five of the first seven stops and the final pond. Stop on shore and hold F for 2 seconds after confirmation. Each daily bonus restores up to 20 stamina. Extra stars for eight stops and five bonuses.</p><p>W / S move · A / D turn · E run · Shift sprint · Space jump · C crouch · X rest · F drink · R roar · G growl · V camera · M audio · H controls</p><label id=adjust>Mouse sensitivity　<input type=range min=".2" max="2.5" step=".1" id=sensitivity value="1"> <output id=senseValue>1×</output>　− / +</label><label style="display:block;margin:6px 0" id=zoomField>Scope sensitivity　<input id=zoomGain type=range min=".3" max="1.5" step=".1" value="1"> <output id=zoomValue>1.0×</output></label><button id=resume>Resume (P)</button><button id=leave>Title screen</button></div>
+<section id=end hidden><small>13 DECEMBER 2026 &nbsp; / &nbsp; VANDALUR</small><h1>Safe again</h1><p>After eight days, rescue teams secured T37 near water and brought him back into care.</p><div id=result></div><br><div><button onclick="location.reload()">Back to title</button></div></section>
+<style>
+#brief{width:min(580px,92vw);max-height:86vh;overflow:auto;background:#102921;color:#f5f2de;border:1px solid #628577;padding:clamp(18px,4vw,38px);border-radius:18px}
+#brief::backdrop{background:#04120fc9}#brief b{color:#ffc273}#brief p{font:16px/1.45 Segoe UI,Arial;margin:14px 0}#brief h2{font:36px Georgia;margin:8px 0}
+</style>
+<dialog id=brief><small>LOCAL VERSUS　 /　 03:00</small><h2>Survive or rescue</h2><div id=instructions>
+<p>Tiger · Survive 3 minutes. WASD move, Shift sprint, Q dash, Space jump, V view, Tab look back. Hold C off the trail near trees for 0.6s to hide from drones and leave no prints. Darts can still hit you.</p>
+<p>Commander · Arrows move and turn, J / L strafe, B slow walk, N sprint forward with dart lowered. Mouse aims, left click fires, right click or O zooms, H steadies aim. M switches to direct clicks and right-drag turning. Range 32 m, reload 3s.</p>
+<p>U or middle click launches a drone for 6s. Y scans within 19 m. If T37 hides, it finds the newest nearby print instead. Prints fade in 9s or 4s in rain. Three hits bring T37 back to Vandalur.</p>
+</div><form method=dialog><button>Back to title</button></form></dialog>
+<style>
+.match #hud,.match #cover,[hidden]{display:none!important}
+.match #view{cursor:crosshair;touch-action:none}
+#versus,#outcome{position:fixed;inset:0;pointer-events:none;color:#fff9e7;font:600 clamp(12px,1.16vw,19px)/1.55 Segoe UI,Arial;text-shadow:0 1px 4px black;background:linear-gradient(#051512b8,transparent 25%,transparent 70%,#031510cf)}
+#versus:before{content:'';position:absolute;left:50%;height:100%;border-left:2px solid #0c201f}
+#versus article{position:absolute;left:2%;top:4%;width:40%}
+#versus article+article{left:57%}
+#versus b{font:700 .9em monospace;letter-spacing:.12em;color:#ffbf61}
+#versus article+article b,#bearing{color:#87ffe0}
+#remain,#outcome span{position:absolute;top:3%;left:50%;transform:translateX(-50%);background:#102822;border:1px solid #fff4;border-radius:9px;padding:.42em .75em;font:bold 1.4em monospace}
+#versus aside{all:unset;position:absolute;bottom:4%;left:2%;width:46%}
+#versus aside+aside{left:52%}
+#life{height:5px;background:#ffb646}
+#lens{position:absolute;left:75%;top:50%;width:min(44vw,80vh);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #10211c;border-radius:50%;box-shadow:0 0 0 90vw #02140ec2;clip-path:inset(-50vh calc(50% - 25vw))}
+#aim,#bearing,#hitmsg{position:absolute;left:75%;top:50%;transform:translate(-50%,-50%);text-align:center}
+body:not(.match) #zoomField{display:none!important}#adjust{display:none}.match #adjust{display:block;margin-block:12px;color:#ffd992}#sensitivity{accent-color:#ffba55;vertical-align:middle}
+#aim:before{content:'';position:absolute;inset:-7px;background:linear-gradient(white,white) center/1px 100% no-repeat,linear-gradient(white,white) center/100% 1px no-repeat;mask:radial-gradient(transparent 8px,black 9px);filter:drop-shadow(0 1px 1px black)}
+#aim{width:24px;height:24px;border:1px solid #fff9;border-radius:100%;box-shadow:0 0 3px #000}
+#round,#confirmHit{pointer-events:none;position:absolute;inset:-12px;border-radius:50%}
+#round{background:conic-gradient(#ffc15e var(--ready),#102421a8 0);mask:radial-gradient(transparent 58%,black 61%)}
+#confirmHit{opacity:0;transform:rotate(45deg);background:linear-gradient(45deg,transparent 47%,#fff 48% 52%,transparent 53%),linear-gradient(-45deg,transparent 47%,#fff 48% 52%,transparent 53%);mask:radial-gradient(transparent 35%,black 37%)}
+#aim.precise{border-color:#5bffde;box-shadow:0 0 5px #20d4aa}
+#aim.loading:after{background:#fff9}
+#aim:after{content:'';position:absolute;inset:9px;border-radius:100%;background:#ffbe46;box-shadow:0 0 3px #000}
+#bearing{top:31%}#hitmsg{top:62%;color:#ffdf95}
+#outcome{display:grid;place-items:end center;padding-bottom:8vh;font-size:clamp(18px,2.4vw,38px)}
+.match #pause,.match #end{z-index:20}
+</style>
+<div id=versus hidden><div id=lens hidden></div><article><b>01　/　TIGER</b><div id=vitals></div><div style="width:60%;background:#0006"><div id=life></div></div></article><article><b>02　/　RESCUE COMMANDER</b><div id=ammo></div><div id=runStatus style="font-size:.9em;color:#bdeedb"></div></article><div id=fps style="position:absolute;left:50%;top:calc(3% + 4.3em);transform:translateX(-50%);font:600 12px monospace;color:#edffee;background:#102822c9;border-radius:5px;padding:4px 7px"></div><div id=remain>3:00</div><aside><div style="height:4px;width:120px;background:#fff3;margin-bottom:6px"><div id=dashMeter style="height:100%;background:#8af1c6"></div></div><div id=evade></div>WASD · Shift sprint · Q dash · Tab look back</aside><aside><div id=gear></div><span id=aimHelp>Click target · Right-drag turn · Wheel zoom · M lock</span></aside><div id=aim><i id=round hidden></i><i id=confirmHit></i></div><div id=bearing></div><div id=hitmsg></div></div>
+<div id=outcome hidden></div>
+<script src="game.js"></script>

@@ -1,0 +1,18 @@
+Animal models supplied by the project owner. Verify redistribution rights before public release.
+Three.js license in Three-License.txt
+
+Poly Haven materials (CC0)
+https://polyhaven.com/a/bark_brown_02
+https://polyhaven.com/a/aerial_grass_rock
+https://polyhaven.com/a/brown_mud_leaves_01
+Additional Poly Haven CC0 textures
+https://polyhaven.com/a/rock_boulder_dry
+https://polyhaven.com/a/concrete_floor_02
+https://polyhaven.com/a/concrete_wall_004
+https://polyhaven.com/a/rusty_metal_02
+Extra Poly Haven CC0 materials
+https://polyhaven.com/a/forest_ground_04
+https://polyhaven.com/a/gravelly_sand
+https://polyhaven.com/a/clay_roof_tiles_02
+https://polyhaven.com/a/weathered_planks
+
