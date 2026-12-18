@@ -1,63 +1,27 @@
+import {turnLayer} from './turnLayer.js'
+import {veterinaryKit} from './veterinaryKit.js'
+import {rescueRig} from './rescueRig.js'
+import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import {roadbook,routePoint,fieldStations,trailProgress} from './expedition.js'
+import {combineParts,decorateOfficer,installPosts} from './fieldArt.js'
+import {gradeFrame} from './lighting.js'
+import {createRenderer} from './rendering.js'
+import {createNoiseField} from './noise.js'
+import {hudText} from './hud.js'
+import {steer} from './ai.js'
+import {aim} from './input.js'
+import {showCoach} from './hud.js'
+import {drawFrame} from './rendering.js'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
-const $=id=>document.getElementById(id),S=new T.Scene(),C=new T.PerspectiveCamera(58,1,.045,240),R=new T.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:'high-performance'}),V=T.Vector3,pi=Math.PI
-R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1;R.outputColorSpace=T.SRGBColorSpace
-let motions={},body,headBone=null,solo=false,jump=-10,voice=-10,snarl=false,resting=false,ac,drone=new T.Group(),rotors=[],lastAct='',extra=0,completed=false
+const $=id=>document.getElementById(id),S=new T.Scene(),C=new T.PerspectiveCamera(58,1,.045,240),R=createRenderer(T,$('view')),V=T.Vector3,pi=Math.PI
+let motions={},body,solo=false,jump=-10,voice=-10,snarl=false,resting=false,ac,drone=new T.Group(),rotors=[],lastAct='',extra=0,completed=false
 S.add(drone)
 function sound(low){if(!ac)return;let n=ac.sampleRate*(low?1:2),b=ac.createBuffer(1,n,ac.sampleRate),v=b.getChannelData(0)
 for(let i=0;i<n;i++)v[i]=(Math.random()*2-1)*Math.sin(pi*i/n)*(.7+.3*Math.cos(i*.0018))
 let o=ac.createBufferSource(),f=ac.createBiquadFilter();o.buffer=b;f.frequency.value=low?185:530;f.frequency.exponentialRampToValueAtTime(120,ac.currentTime+n/ac.sampleRate);f.Q.value=6;o.connect(f);f.connect(ac.destination);o.start()}
-function sfxShot(headshot=false){
- if(!ac||muted||paused)return
- const t=ac.currentTime
- // Compressed-air snap + pneumatic hiss
- let n=Math.ceil(ac.sampleRate*.22),b=ac.createBuffer(1,n,ac.sampleRate),v=b.getChannelData(0)
- for(let i=0;i<n;i++){let u=i/ac.sampleRate;v[i]=(Math.random()*2-1)*Math.exp(-u*26)*(1-Math.exp(-u*900))}
- let s=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain()
- s.buffer=b;bp.type='bandpass';bp.frequency.setValueAtTime(1850,t);bp.frequency.exponentialRampToValueAtTime(420,t+.16);bp.Q.value=1.2
- g.gain.setValueAtTime(.34,t);g.gain.exponentialRampToValueAtTime(.001,t+.21)
- s.connect(bp);bp.connect(g);g.connect(ac.destination);s.start(t)
- // Punchy low mechanical thump
- let osc=ac.createOscillator(),og=ac.createGain()
- osc.type='triangle';osc.frequency.setValueAtTime(175,t);osc.frequency.exponentialRampToValueAtTime(48,t+.12)
- og.gain.setValueAtTime(.28,t);og.gain.exponentialRampToValueAtTime(.001,t+.14)
- osc.connect(og);og.connect(ac.destination);osc.start(t);osc.stop(t+.15)
- // Bolt cycle metallic click
- let clk=ac.createOscillator(),cg=ac.createGain()
- clk.type='square';clk.frequency.setValueAtTime(1400,t+.09);clk.frequency.exponentialRampToValueAtTime(620,t+.13)
- cg.gain.setValueAtTime(.0001,t);cg.gain.setValueAtTime(.035,t+.09);cg.gain.exponentialRampToValueAtTime(.0001,t+.135)
- clk.connect(cg);cg.connect(ac.destination);clk.start(t+.09);clk.stop(t+.14)
-}
-function sfxHit(isHead){
- if(!ac||muted||paused)return
- const t=ac.currentTime
- if(isHead){
-  // Crisp Free Fire-style headshot double chime + crunch
-  for(let [f,d,amp,dur] of [[1320,0,.14,.18],[1980,.035,.16,.28],[2640,.06,.07,.22]]){
-   let o=ac.createOscillator(),g=ac.createGain()
-   o.type='sine';o.frequency.setValueAtTime(f,t+d);o.frequency.exponentialRampToValueAtTime(f*1.06,t+d+dur)
-   g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(amp,t+d+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d+dur)
-   o.connect(g);g.connect(ac.destination);o.start(t+d);o.stop(t+d+dur+.01)
-  }
- }else{
-  let o=ac.createOscillator(),g=ac.createGain()
-  o.type='triangle';o.frequency.setValueAtTime(520,t);o.frequency.exponentialRampToValueAtTime(210,t+.09)
-  g.gain.setValueAtTime(.14,t);g.gain.exponentialRampToValueAtTime(.0001,t+.11)
-  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.12)
- }
-}
-function sfxReady(){
- if(!ac||muted||paused)return
- const t=ac.currentTime
- for(let [f,d] of [[680,0],[1020,.055]]){
-  let o=ac.createOscillator(),g=ac.createGain()
-  o.type='triangle';o.frequency.value=f
-  g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.045,t+d+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d+.075)
-  o.connect(g);g.connect(ac.destination);o.start(t+d);o.stop(t+d+.08)
- }
-}
 let naturalSeed=17317
 const wild=()=> (naturalSeed=naturalSeed*48271%2147483647)/2147483647
 let seed=882,rand=()=> (seed=seed*16807%2147483647)/2147483647
@@ -72,15 +36,17 @@ const heavens=new T.ShaderMaterial({
  vec3 d=normalize(rd);float h=max(0.,d.y);vec3 c=mix(horizon,mix(vec3(.128,.376,.616),vec3(.004,.013,.045),dusk),smoothstep(.025,.7,h));
  vec2 p=d.xz/(.16+h)*3.5;float clouds=noise(p)*.6+.27*noise(p*2.4)+.13*noise(p*6.);
  c=mix(c,mix(vec3(1.,.91,.8),vec3(.064,.081,.129),dusk),smoothstep(.48,.81,clouds)*smoothstep(.02,.22,h)*.8);
- float sun=max(0.,dot(d,normalize(vec3(-.78,.62,.49))));
+ float horizonGlow=(1.-smoothstep(.025,.34,h))*4.*dusk*(1.-dusk);
+ c+=vec3(.14,.053,.012)*horizonGlow;
+ float sun=max(0.,dot(d,normalize(vec3(-.78,1.,.49))));
  c+=vec3(1.,.72,.38)*(pow(sun,52.)*.5+pow(sun,1900.)*2.)*(1.-dusk);
- c+=smoothstep(.998,1.,hash(floor(d.xz/(h+.22)*210.)))*dusk*smoothstep(.25,.55,h);
+ c+=smoothstep(.998,1.,hash(floor(d.xz/(h+.22)*210.)))*smoothstep(.62,.95,dusk)*smoothstep(.25,.55,h);
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`})
 const dome=mesh(new T.SphereGeometry(147,44,28),heavens);dome.renderOrder=-10
-let sun=new T.DirectionalLight(0xffe0b0,2.75),sky=new T.HemisphereLight(0xeef6ff,0x9e8458,1.25)
+let sun=new T.DirectionalLight(0xffe0b0,2.7),sky=new T.HemisphereLight(0xeef6ff,0x9e8458,1.28)
 sun.position.set(-25,32,15);S.add(sun,sky)
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;S.add(sun.target)
 Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,far:96});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.045;sun.shadow.bias=-.0002;sun.shadow.radius=2.2
@@ -132,14 +98,36 @@ let pathD=texture('gravelly_sand',0,1),pathN=texture('gravelly_sand',1,1)
 let floorD=texture('forest_ground_04',0,1),floorN=texture('forest_ground_04',1,1)
 let bark=new T.MeshStandardMaterial({map:texture('bark_brown_02',0,1,4),normalMap:texture('bark_brown_02',1,1,4),roughness:.94})
 let earthMat=new T.MeshStandardMaterial({map:texture('brown_mud_leaves_01',0,62),normalMap:texture('brown_mud_leaves_01',1,62),roughness:.88})
+// Stable penumbra on the trail even on integrated GPUs without shadow maps.
+const dapples=canvas(512)
+{
+ let seed=798
+ const sample=()=> (seed=seed*16807%2147483647)/2147483647
+ dapples.fillStyle='#858585';dapples.fillRect(0,0,512,512)
+ for(let k=0;k<52;k++){
+  const x=sample()*512,y=sample()*512
+  for(let i=0;i<32;i++){
+   const px=x+sample()*85-42,py=y+sample()*72-36,r=2+sample()*12
+   for(const dx of [-512,0,512])for(const dy of [-512,0,512]){
+    const u=px+dx,v=py+dy
+    if(u< -r||u>512+r||v< -r||v>512+r)continue
+    const g=dapples.createRadialGradient(u,v,0,u,v,r)
+    g.addColorStop(0,'#ffffffb5');g.addColorStop(1,'#ffffff00')
+    dapples.fillStyle=g;dapples.fillRect(u-r,v-r,r*2,r*2)
+   }
+  }
+ }
+}
+const sunlight=new T.CanvasTexture(dapples.canvas)
+sunlight.wrapS=sunlight.wrapT=T.RepeatWrapping
 let alt=texture('aerial_grass_rock',0,1)
 earthMat.onBeforeCompile=q=>{
- q.uniforms.grassland={value:alt};q.uniforms.raining=wetness
+ q.uniforms.sunlight={value:sunlight};q.uniforms.grassland={value:alt};q.uniforms.raining=wetness
  Object.assign(q.uniforms,{pathD:{value:pathD},pathN:{value:pathN},floorD:{value:floorD},floorN:{value:floorN}})
  q.fragmentShader='uniform float raining;uniform sampler2D pathD,pathN,floorD,floorN;varying float canopy;varying vec3 worldGround;\n'+q.fragmentShader
  q.vertexShader='attribute float ambientCover;attribute float footpath;varying float trailMix;varying float canopy;varying vec3 worldGround;\n'+q.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntrailMix=footpath;canopy=ambientCover;worldGround=(modelMatrix*vec4(position,1.)).xyz;')
  q.fragmentShader='varying float trailMix;\n'+q.fragmentShader
- q.fragmentShader='uniform sampler2D grassland;\n'+q.fragmentShader.replace('#include <map_fragment>',`
+ q.fragmentShader='uniform sampler2D sunlight,grassland;\n'+q.fragmentShader.replace('#include <map_fragment>',`
  #include <map_fragment>
  vec2 p=vMapUv;
  float blend=smoothstep(-.9,1.7,sin(p.x*1.77+cos(p.y*2.))+cos(p.y*2.33)+.45*sin(p.x*6.+p.y*3.));
@@ -149,17 +137,29 @@ earthMat.onBeforeCompile=q=>{
  vec3 loam=texture2D(floorD,detailUV).rgb;
  float variation=smoothstep(-.6,.8,sin(p.x*1.06+.55*cos(p.y))+sin(p.y*1.72));
  vec3 dirt=texture2D(pathD,detailUV*1.22).rgb*vec3(.92,.72,.5);
+ // Rotated close-up gravel breaks repetition without more image files.
+ vec2 gritUV=mat2(.8,.6,-.6,.8)*detailUV*5.3;
+ float nearby=1.-smoothstep(3.,13.,distance(worldGround,cameraPosition));
+ vec3 grit=texture2D(pathD,gritUV).rgb;
+ float grain=clamp(dot(grit,vec3(.26,.64,.10))*3.6,.55,1.6);
+ dirt*=mix(1.,grain,nearby*.53);
  float wet=1.-smoothstep(4.7,6.4,length((worldGround.xz+vec2(14.,10.))*vec2(1.,1.04))+.22*loam.g);
  diffuseColor.rgb=mix(diffuseColor.rgb,loam*1.25,.45+.36*variation);
  diffuseColor.rgb=mix(diffuseColor.rgb,dirt,tracks*.93);
- wet=max(wet,raining*(.65+.35*sin(p.x*4.3)*cos(p.y*3.7)));diffuseColor.rgb*=canopy*(1.-.52*wet)*(.82+.36*variation);
+ wet=max(wet,raining*smoothstep(.08,.8,.49+.26*sin(p.x*4.3)*cos(p.y*3.7)+.19*cos(p.x*9.4+p.y*11.)-.34*loam.r));float fleck=texture2D(sunlight,worldGround.xz*.071+p.yx*.012).r;
+ diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.86,.93,.99),vec3(1.48,1.33,1.11),smoothstep(.52,.98,fleck)),(1.-wet)*nearby);
+ diffuseColor.rgb*=canopy*(1.-.52*wet)*(.82+.36*variation);
  `).replace('#include <normal_fragment_maps>',`
  #include <normal_fragment_maps>
  vec3 soilNormal=mix(texture2D(floorN,detailUV).xyz,texture2D(pathN,detailUV*1.22).xyz,tracks)*2.-1.;
- normal=normalize(mix(normal,normalize(tbn*soilNormal),.72));
+ vec2 chips=texture2D(pathN,gritUV).xy*2.-1.;
+ soilNormal.xy=soilNormal.xy*1.27+mat2(.8,-.6,.6,.8)*chips*tracks*nearby*.48;
+ normal=normalize(mix(normal,normalize(tbn*soilNormal),.82));
  `).replace('#include <roughnessmap_fragment>',`
  #include <roughnessmap_fragment>
- roughnessFactor=mix(roughnessFactor,.39,wet);
+ // Broaden wet highlights at grazing angles to limit sparkle in motion.
+ float grazing=1.-abs(dot(normalize(vViewPosition),normalize(vNormal)));
+ roughnessFactor=mix(roughnessFactor,.34+.14*grazing*grazing,wet);
  `)
 }
 let groundGeo=new T.PlaneGeometry(160,160,420,420),gp=groundGeo.attributes.position
@@ -197,6 +197,12 @@ for(let i=0;i<790;i++){
  if(Math.hypot(x-26.7,z-4)<5.1||Math.abs(x)<24&&z>33&&z<42)continue
  trees.push([x,z,w,h]);let rad=.13+wild()*.17
  put(twig,[0xe0cfbc,0xb1a992,0xf8f4ec,0xada99e][i%4],x,h*.42,z,rad,h*.86,rad)
+ if(Math.abs(x)<28&&Math.abs(z)<29){
+ for(let k=0;k<4;k++){
+  const angle=k*1.57+x*.71+z, reach=rad*(1.6+.32*Math.sin(x+k))
+  put(twig,0xb8a18c,x+Math.sin(angle)*reach*.5,.11,z+Math.cos(angle)*reach*.5,rad*.46,Math.hypot(reach,.4),rad*.44,angle,Math.PI-Math.atan2(reach,.4))
+ }
+}
  if(Math.abs(x)<39&&Math.abs(z)<40){
  for(let j=0;j<4;j++){
  let a=wild()*6.28,angle=.54+wild()*.64,len=h*(.14+wild()*.21),y0=h*(.32+wild()*.3)
@@ -219,6 +225,13 @@ for(let i=0;i<11000;i++){
  put(grass,[0x799038,0x7d8233,0x9a9b45,0x4d6e34][i%4],x,h*.42,z,h*1.14,h*1.12,h*1.14,x,.05)
 }
 for(let j=0;j<20;j++)put(rock,0x708061,Math.sin(j)*85,-4,Math.cos(j)*85,28,8+rand()*10,24)
+// Small shoreline gravel follows the existing pond depression.
+for(let j=0;j<170;j++){
+ const a=j*2.39996,r=5.01+.18*Math.sin(7*a)+.17*Math.cos(53*a)
+ if(Math.cos(11*a)<-.3)continue
+ const size=.048+.061*(1+Math.sin(j*13.4))
+ put(rock,[0x99826c,0x877866,0x665d4b,0xb39d76][j%4],-14+r*Math.sin(a),-.022,-10+r*Math.cos(a)/1.04,size,size*.62,size*.83,a)
+}
 // Broad contact shade and irregular shadow pools remain visible beyond the sun shadow frustum.
 const ao=new Float32Array(gp.count).fill(1)
 function darken(cx,cz,rx,rz,power){
@@ -235,7 +248,7 @@ groundGeo.setAttribute('ambientCover',new T.BufferAttribute(ao,1))
 // Retain the original samples inside the park and coarsen the flat outer apron.
 {
  let axis=[],ix=[]
- for(let i=0;i<=420;i++)if(i%6===0||Math.abs(i-210)<=108)axis.push(i)
+ for(let i=0;i<=420;i++)if(i%10===0||Math.abs(i-210)<=98&&(i%2===0||i>=152&&i<=199))axis.push(i)
  for(let j=1;j<axis.length;j++)for(let i=1;i<axis.length;i++){
  let a=axis[j-1]*421+axis[i-1],b=axis[j]*421+axis[i-1],d=axis[i]-axis[i-1]
  ix.push(a,b,a+d,b,b+d,a+d)
@@ -254,7 +267,8 @@ const pondShader={
  vec2 p=world.xz,offset=p-tigerPos.xz;
  float t=clock;float r=length(offset);
  float swimmer=(1.-smoothstep(4.5,5.4,distance(tigerPos.xz,vec2(-14.,-10.))));
- vec2 waves=vec2(sin(p.x*6.5+p.y*2.6+t*1.27)+.45*cos(13.3*p.y+t*2.5+sin(p.x*5.3)),cos(9.3*p.y-.88*t+sin(2.2*p.x))+.46*sin(p.x*19.+p.y*3.-t*2.7))*.018;
+ vec2 waves=vec2(sin(p.x*6.5+p.y*2.6+t*1.27)+.45*cos(13.3*p.y+t*2.5+sin(p.x*5.3)),cos(9.3*p.y-.88*t+sin(2.2*p.x))+.46*sin(p.x*19.+p.y*3.-t*2.7))*.010;
+ waves+=.0028*vec2(sin(27.*p.y+9.*p.x+t*2.),cos(22.*p.x-13.*p.y-t*1.7));
  waves+=offset/max(.01,r)*sin(18.*r-6.*t)*.083*exp(-.95*r)*swimmer;
  vec2 ringCoord=fract(p*2.9)-.5;
  float dropAge=fract(t*1.58+fract(sin(dot(floor(p*2.9),vec2(141.,58.)))*677.));
@@ -263,15 +277,19 @@ const pondShader={
  vec3 n=normalize(vec3(waves.x,1.,waves.y)),v=normalize(cameraPosition-world);
  float fresnel=pow(1.-clamp(dot(n,v),0.,1.),3.);
  vec2 uv=proj.xy/proj.w;
- vec3 reflected=textureCube(forest,reflect(-v,n)).rgb*lightTint;
+ vec3 ray=reflect(-v,n);
+ // Correct the parallax of the cached reflection around the pool edge.
+ vec3 reflected=textureCube(forest,ray+vec3(p.x+14.,0.,p.y+10.)*.07).rgb*lightTint;
+ reflected*=vec3(.62,.85,.8);
  if(real>.5){
  vec2 distorted=clamp(uv+waves*vec2(.21,.48),.004,.996);
  reflected=texture2D(tDiffuse,distorted).rgb;
  }
- float shore=smoothstep(3.,5.,length((p+vec2(14.,10.))*vec2(1.,1.04)));
- vec3 tint=mix(vec3(.012,.057,.049),vec3(.099,.094,.039),shore)*(.23+.78*lightTint);
+ float contour=length((p+vec2(14.,10.))*vec2(1.,1.04))+.1*sin(7.*p.x)*cos(5.*p.y);
+ float shore=smoothstep(3.65,5.,contour);
+ vec3 tint=mix(vec3(.012,.083,.078),vec3(.178,.129,.055),shore)*(.23+.78*lightTint);
  float glint=pow(max(0.,dot(reflect(-v,n),normalize(vec3(-.72,.34,.59)))),360.);
- gl_FragColor=vec4(mix(tint,reflected,.39+.57*fresnel)+glint*.66,1.);
+ gl_FragColor=vec4(mix(tint,reflected,mix(.34,.17,shore)+.57*fresnel)+glint*.66,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`}
@@ -412,14 +430,45 @@ for(let [x,z] of palms){
  for(let j=0;j<9;j++)put(pole,0x725533,x,h-.22*j,z,.179,.043,.179)
  put(palm,0xf6ffde,x,h,z,1.12,1.13,1.12,x*.94)
 }
-let litter=new T.CircleGeometry(1,6)
+// One folded, tapered leaf mesh shared by all the forest-floor clusters.
+const litter=new T.BufferGeometry()
+{
+ const v=[],uv=[],indices=[]
+ for(let i=0;i<=5;i++){
+  const u=i/5,x=2*u-1,breadth=Math.sin(pi*u)**.8
+  for(const side of [-1,0,1]){
+   v.push(x,.13*x*x+.13*Math.abs(side)*breadth+.05*side*breadth,side*breadth*.4+.09*x*x)
+   uv.push(.5+side*.5,u)
+  }
+  if(i<5)for(let k=0;k<2;k++){
+   const a=i*3+k
+   indices.push(a,a+1,a+3,a+3,a+1,a+4)
+  }
+ }
+ litter.setAttribute('position',new T.Float32BufferAttribute(v,3))
+ litter.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ litter.setIndex(indices);litter.computeVertexNormals()
+}
 for(let i=0;i<3400;i++){
  let x=wild()*66-33,z=wild()*55-33
  if(Math.hypot(x+14,z+10)<5.15||trail(x,z)&&wild()<.58)continue
  let w=.026+.062*wild()
- put(litter,[0x93612f,0x9f763f,0x705436,0x876640,0xc19143][i%5],x,.012+wild()*.016,z,w,w*.39,1,wild()*6.28,-pi/2+.12)
+ put(litter,[0x93612f,0x9f763f,0x705436,0x876640,0xc19143][i%5],x,.004+wild()*.006,z,w,w,w,wild()*6.28)
 }
 
+// Keep the central walking line clear. Independent seed preserves tree positions.
+{
+ let state=395
+ const scatter=()=> (state=state*48271%2147483647)/2147483647
+ for(let i=0;i<135;i++){
+  const x=(i%2?1:-1)*(.72+scatter()*3.9),z=scatter()*22-1
+  for(let k=0;k<9;k++){
+   const angle=scatter()*2*pi,r=.6*scatter()**2,w=.045+.085*scatter()
+   put(litter,[0xc79244,0x9d5430,0x694229,0x977e38,0xd2a766][k%5],
+    x+r*Math.cos(angle),.004+scatter()*.008,z+r*Math.sin(angle),w,w,w,scatter()*pi*2)
+  }
+ }
+}
 function sway(m,amount){
  m.onBeforeCompile=shader=>{
  shader.uniforms.airTime=wind
@@ -461,17 +510,50 @@ for(let i=0;i<530;i++){
  let h=.13+wild()*.52
  put(grass,0x839443,-14+Math.cos(a)*d,h*.41-.08,-10+Math.sin(a)*d*.96,h*.7,h,h*.7,a)
 }
+// Curved rush blades in tight fans. One shared, vertex-shaded geometry.
+const rushFan=new T.BufferGeometry()
+{
+ const coords=[],shade=[],indices=[]
+ for(let i=0;i<9;i++){
+  const a=2.4*i,h=.26+.51*(.5+.5*Math.cos(i*7)),spread=.06+.15*Math.sin(i*4)
+  for(let j=0;j<=4;j++){
+   const f=j*.25,d=f*f*spread+.07*f,w=.014*(1-f*f)
+   const first=coords.length/3
+   for(const side of [-1,1]){
+    coords.push(Math.cos(a)*d+side*w*Math.sin(a),f*h,Math.sin(a)*d-side*w*Math.cos(a))
+    shade.push(.09+.23*f,.15+.35*f,.035+.052*f)
+   }
+   if(j<4)indices.push(first,first+2,first+1,first+1,first+2,first+3)
+  }
+ }
+ rushFan.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+ rushFan.setAttribute('color',new T.Float32BufferAttribute(shade,3))
+ rushFan.setIndex(indices);rushFan.computeVertexNormals()
+}
 let reed=new T.CylinderGeometry(.27,1,1,5),pad=new T.CircleGeometry(1,22,.15,6.01)
 for(let j=0;j<500;j++){
  let a=rand()*pi*2,d=4.65+rand()*.76
  if(Math.cos(a)>.51||Math.sin(a*6)<-.36)continue
  let x=-14+Math.cos(a)*d,z=-10+Math.sin(a)*d*.96,h=.24+rand()*.91
+ if(j%2===0)put(rushFan,0xddebaf,x,-.045,z,1,h+.25,1,a)
  put(reed,0x78843b,x,h*.46-.1,z,.013,h+.25,.013,a,.1)
  if(j%5===0)put(pole,0x70401d,x+.05*Math.sin(a),h-.05,z+.05*Math.cos(a),.028,.18,.028,a,.1)
 }
 for(let j=0;j<60;j++){
  let a=1.6+rand()*3,d=2.85+rand()*1.58,w=.06+rand()*.11
  put(pad,[0x627f36,0x546d37,0x839341][j%3],-14+d*Math.cos(a),-.031+rand()*.008,-10+d*Math.sin(a),w,w*.88,1,a,-pi/2)
+}
+const petal=new T.SphereGeometry(1,7,4)
+for(let i=0;i<24;i++){
+ const a=i*2.4,d=3.2+.76*Math.cos(4*i),x=-14+Math.cos(a)*d,z=-10+Math.sin(a)*d
+ const size=.6+.36*Math.cos(i*7)**2
+ put(pad,0x719745,x,-.025,z,.22*size,.2*size,1,a,-pi/2)
+ if(i%3===1)continue
+ put(petal,0xffc349,x,.028,z,.047*size,.034,.047*size)
+ for(let j=0;j<13;j++){
+  const t=j*2.4,r=(j<7?.067:.041)*size
+  put(petal,j<7?0xd88891:0xffe1ca,x+Math.sin(t)*r,j<7?.026:.047,z+Math.cos(t)*r,.028*size,.012,.073*size,t,j<7?-.38:-.92)
+ }
 }
 for(let i=0;i<1900;i++){
  let x=rand()*70-35,z=rand()*70-35,w=.016+rand()**3*.09
@@ -527,6 +609,8 @@ for(let side of [-1,1]){
  for(let i=-3;i<=3;i++){
  let a=x+i*2.42
  put(foundation,0xffefd3,a,2.04,34.56,.205,3.78,.205)
+ put(block,0xe4c896,a,3.27,34.56,.34,.19,.34)
+ put(iron,0x3c5448,a,3.12,34.56,.27,.064,.27)
  put(block,0xb2a482,a,.56,34.56,.35,.42,.35)
  if(i===0){
  put(box,0x25473f,a,1.64,36.13,1.8,2.47,.17)
@@ -535,6 +619,8 @@ for(let side of [-1,1]){
  put(pole,0xb9b195,a+d*.08,1.51,35.97,.026,.46,.026)}
  }else{
  put(box,0x38453f,a,2.11,36.19,1.81,1.72,.18)
+ put(iron,0x344c44,a,3.04,35.91,2.05,.068,.57,0,-.12)
+ put(planks,0x785338,a,1.157,36.09,1.85,.06,.25)
  put(panes,0xe6e7dd,a,2.11,36.087,1.62,1.5,.05)
  for(let k=-3;k<=3;k++)put(iron,0x394238,a+.22*k,2.11,36.036,.027,1.52,.045)
  for(let h of [1.76,2.38])put(iron,0x41483a,a,h,36,1.65,.03,.04)
@@ -560,6 +646,15 @@ put(iron,0x2b463d,0,1.72,36.26,3.75,3.42,.19)
 for(let i=-15;i<=15;i++)put(metal,0xbfb9a7,0,1.76+i*.1,36.14,3.6,.027,.084)
 put(block,0xefd9b4,0,4.42,35.17,5,.28,3.15);put(iron,0x244638,0,3.68,33.97,4.47,.84,.23)
 placard(S,'வண்டலூர்  •  VANDALUR',0,3.68,33.83,4.27,.72,'#214638','#f9edc4',pi)
+for(const side of [-1,1]){
+ put(planks,0x936445,side*3,3.99,23,.21,.16,1.93)
+ put(planks,0xb68c5e,side*3,3.72,22.4,.13,.14,.69,0,.78)
+}
+put(planks,0xb0835c,0,4.135,22.04,8.19,.16,.105)
+put(iron,0x496257,0,4.22,22.005,8.27,.047,.085)
+put(tile,0xeeb98c,0,5.15,39.53,39.05,.23,.43)
+put(tile,0xe5b595,0,4.45,36.8,2.03,.24,5.8,0,-.246)
+put(tile,0xe5b595,0,4.55,40.86,2.03,.21,3.64,0,.33)
 // Shaded service gate with an elevated sign, stonework, side rails and lamp housings.
 put(tile,0xffede1,0,4.26,23,8.18,.19,1.96,0,-.08)
 
@@ -569,6 +664,8 @@ for(let side of [-1,1]){
  put(iron,0x24392d,side*3,3.61,23,.95,.19,.96)
  for(let k=0;k<5;k++)put(block,0xf1d7ae,side*3,.97+k*.47,23,.87,.05,.866)
  let z=22.47
+ for(const y of [2.41,2.77])put(iron,0x97683a,side*3,y,z-.14,.36,.047,.19)
+ for(const dx of [-.09,.09])put(iron,0x684725,side*3+dx,2.59,z-.18,.014,.32,.015)
  rounded(S,black,side*3,2.57,z,.32,.43,.22)
  rounded(S,new T.MeshBasicMaterial({color:0xffdf99}),side*3,2.59,z-.13,.23,.27,.072)
 }
@@ -697,6 +794,7 @@ for(let [x,z,w,h] of trees){
  stem(caneGeo,[0x819443,0x97a451,0x637a35][j%3],cx,0,cz,dx*b,l,dz*b,.056)
  for(let k=1;k<12;k++){
  let t=k/12
+ put(caneGeo,0x52612f,cx+dx*b*t,l*t-.026,cz+dz*b*t,.061,.022,.061,a,Math.atan(b/l))
  put(caneGeo,0xc5ba72,cx+dx*b*t,l*t,cz+dz*b*t,.064,.035,.064,a,Math.atan(b/l))
  if(k>5&&k%2)put(bambooLeaf,0xeaffb6,cx+dx*b*t,l*t,cz+dz*b*t,1.6,.91,1.6,k)
  }}}
@@ -719,6 +817,26 @@ for(let i=0;i<150;i++){
  for(let k=0;k<4;k++)put(ball,[0xf7bc39,0xffeda3,0xe68136][i%3],cx+.032*Math.sin(k*1.57),h,cz+.032*Math.cos(k*1.57),.034,.023,.035,k)
  put(ball,0xaf5423,cx,h+.019,cz,.024,.023,.024)
  }}
+// Irregular seed heads and grass at the margins of the guide trail.
+// The separate seed keeps every gameplay landmark in the same place.
+{
+ let state=45191
+ const sample=()=> (state=state*16807%2147483647)/2147483647
+ for(let patch=0;patch<118;patch++){
+  const sign=patch%2?1:-1,z=sample()*20+.5
+  const x=sign*(1.66+.43*Math.sin(z*1.18)+1.16*sample())
+  for(let k=0;k<8;k++){
+   const px=x+(sample()-.5)*.66,pz=z+(sample()-.5)*.95
+   const h=.07+.26*sample()**2
+   put(grass,[0x967533,0xb5a958,0x779349,0x868437][patch%4],px,h*.46,pz,h*1.52,h,h*1.48,k)
+   if(k===0&&patch%3===0){
+    const a=.18+sample()*.34,l=.31+sample()*.26
+    stem(caneGeo,0x9a873b,px,0,pz,sign*l*a,l,.08,.005)
+    put(ball,0xe1bb66,px+sign*l*a,l,pz+.08,.012,.064,.014,sign*pi/2,a)
+   }
+  }
+ }
+}
 const localTrees=trees.filter(([x,z])=>Math.abs(x)<33&&z<21&&z>-33)
 const drift=new T.InstancedMesh(new T.CircleGeometry(1,5),new T.MeshLambertMaterial({side:T.DoubleSide}),96)
 const falling=Array.from({length:96},(_,i)=>{
@@ -754,17 +872,87 @@ for(let [g,lod,size] of [[twig,branch,.16],[rock,pebble,.48]]){
  }
  batches.set(g,full);batches.set(lod,light)
 }
-const lowShrub=shrub.clone(),bushes=[];lowShrub.setDrawRange(0,60*18)
-const meadow=[],sparse=grass.clone(),medium=grass.clone()
-sparse.setDrawRange(0,36);medium.setDrawRange(0,81)
+// One shared leaf atlas. The centre rib runs along U=.5, base to tip.
+function makeLeafSurface(){
+ const c=document.createElement('canvas')
+ c.width=128;c.height=256
+ const ctx=c.getContext('2d'),pixels=ctx.createImageData(128,256)
+ for(let y=0;y<256;y++)for(let x=0;x<128;x++){
+  const t=1-y/255,u=Math.abs(x-63.5)/64
+  const rib=Math.exp(-u*35)
+  const vein=Math.pow(.5+.5*Math.cos(2*pi*(t*17-u*1.4-u*u*.64)),12)
+  const grain=Math.sin(x*35.73+y*71.21)*4+Math.sin(x*.19+y*.07)*4
+  const f=184+grain+vein*36+rib*72+u**7*30+15*Math.sin(t*9+u*3)
+  pixels.data.set([f+rib*28,f+8,f-12,255],4*(128*y+x))
+ }
+ ctx.putImageData(pixels,0,0)
+ const tex=new T.CanvasTexture(c)
+ tex.anisotropy=Math.min(4,R.capabilities.getMaxAnisotropy())
+ return tex
+}
+const leafSurface=makeLeafSurface()
+function detailLeaves(geo,segments){
+ const {position,color}=geo.attributes,uv=[]
+ // Two triangles per half-blade. Keep shared vertices the same shade.
+ for(let i=0;i<position.count;i+=6){
+  const half=i/6,k=Math.floor(half/2)%segments,side=half%2
+  const t=k/segments,v=(k+1)/segments
+  const layout=geo===fern?[[.5,t],[.5,v],[side,t],[.5,v],[side,v],[side,t]]:
+   [[.5,t],[.5,v],[side,v],[.5,t],[side,v],[side,t]]
+  const index=Math.floor(half/(segments*2)),phase=index*2.4
+  for(const [u,h] of layout){
+   const n=uv.length/2
+   uv.push(u,h)
+   const light=(.22+.99*Math.sqrt(h))*(1+.17*Math.sin(phase))
+   const edge=Math.abs(u-.5)*2
+   color.setXYZ(n,(.16+.1*h)*light,.39*light,(.077+.03*Math.cos(phase))*light)
+   position.setY(n,position.getY(n)+edge*Math.sin(pi*h)*(.019*Math.sin(phase+h*11)-.012))
+  }
+ }
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geo.computeVertexNormals()
+}
+detailLeaves(fern,10)
+detailLeaves(shrub,5)
+const fallenMaterial=new T.MeshStandardMaterial({map:leafSurface,roughness:.91,side:T.DoubleSide})
+// Share vertex buffers and vary the number of complete blades/fronds.
+function blades(geo,count){
+ const reduced=new T.BufferGeometry()
+ reduced.attributes={...geo.attributes}
+ reduced.setDrawRange(0,count)
+ return reduced
+}
+const foliagePatches=[]
+const levels=new Map([
+ [shrub,[blades(shrub,60*21),blades(shrub,60*9)]],
+ [grass,[blades(grass,72),blades(grass,27)]],
+ [fern,[blades(fern,120*8),blades(fern,120*4)]]
+])
 const crownMaps=Array.from({length:4},()=>foliage(true));let crownId=0;
-for(let [g,all] of batches)for(let arr of sectors(all)){let o=new T.InstancedMesh(g,g===panes?windowGlass:g===planks?timber:g===tile?terracotta:g===foundation?limeWash:g===iron?new T.MeshStandardMaterial({roughness:.46,metalness:.24}):g===rock||g===pebble?stone:g===block?cast:g===metal?paint:g===vineLeaf||g===bambooLeaf||g===shrub||g===palm||g===fern?new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}):g===rootGeo||g===twig||g===branch?bark:g===grass?new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}):g===leaves?crownMaps[crownId++%4]:g===shadeGeo?shadowMat:new T.MeshStandardMaterial({flatShading:true}),arr.length);arr.forEach(([m,c],i)=>{o.setMatrixAt(i,m);o.setColorAt(i,c)});if(g===vineLeaf||g===bambooLeaf||g===leaves||g===grass||g===fern||g===palm||g===shrub)sway(o.material,g===leaves?.021:g===fern?.044:.079)
-if(g===shrub){o.computeBoundingSphere();bushes.push(o)}if(g===grass){o.computeBoundingSphere();meadow.push(o)}
-o.castShadow=g!==caneGeo&&g!==vineLeaf&&g!==shadeGeo&&g!==grass;o.receiveShadow=g!==shadeGeo;S.add(o)}
+for(let [g,all] of batches)for(let arr of sectors(all)){let o=new T.InstancedMesh(g,g===litter?fallenMaterial:g===panes?windowGlass:g===planks?timber:g===tile?terracotta:g===foundation?limeWash:g===iron?new T.MeshStandardMaterial({roughness:.46,metalness:.24}):g===rock||g===pebble?stone:g===block?cast:g===metal?paint:g===rushFan||g===vineLeaf||g===bambooLeaf||g===shrub||g===palm||g===fern?new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}):g===rootGeo||g===twig||g===branch?bark:g===grass?new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}):g===leaves?crownMaps[crownId++%4]:g===shadeGeo?shadowMat:new T.MeshStandardMaterial({flatShading:true}),arr.length);arr.forEach(([m,c],i)=>{o.setMatrixAt(i,m);o.setColorAt(i,c)});if(g===rushFan||g===vineLeaf||g===bambooLeaf||g===leaves||g===grass||g===fern||g===palm||g===shrub)sway(o.material,g===leaves?.021:g===fern?.044:.079)
+if(g===fern||g===shrub){
+ o.material.map=leafSurface
+ o.material.roughness=.69
+ // Keep groundcover below the camera sightline at close range.
+ const compile=o.material.onBeforeCompile
+ o.material.onBeforeCompile=shader=>{
+  compile(shader)
+  shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+   transformed.y*=mix(.46,1.,smoothstep(.8,4.8,distance(base.xz,cameraPosition.xz)));
+   #include <project_vertex>
+  `)
+ }
+ o.material.customProgramCacheKey=()=>'understory-'+g.id
+}
+if(levels.has(g)){
+ o.computeBoundingSphere()
+ foliagePatches.push({mesh:o,full:g,levels:levels.get(g)})
+}
+o.castShadow=g!==litter&&g!==caneGeo&&g!==vineLeaf&&g!==shadeGeo&&g!==grass;o.receiveShadow=g!==shadeGeo;S.add(o)}
 let tiger=new T.Group(),mix,walk,run,eleMix,truck=new T.Group()
 S.add(tiger,truck);shadow(0,0,2.25,4.35,tiger);shadow(0,0,1.42,3.35,tiger)
-let loader=new GLTFLoader()
-async function load(n){if(webBuild)return loader.loadAsync(models[n]);return loader.parseAsync(Uint8Array.from(atob(models[n]),c=>c.charCodeAt(0)).buffer,'')}
+let loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+async function load(n){if(webBuild)return loader.loadAsync(models[n]);return loader.parseAsync(Uint8Array.fromBase64?Uint8Array.fromBase64(models[n]).buffer:Uint8Array.from(atob(models[n]),c=>c.charCodeAt(0)).buffer,'')}
 function fit(o,x,z,height){
  S.add(o);o.updateMatrixWorld(true);let b=new T.Box3().setFromObject(o),k=height/(b.max.y-b.min.y)
  o.scale.multiplyScalar(k);o.position.multiplyScalar(k).add(new V(x-k*(b.max.x+b.min.x)/2,-b.min.y*k,z-k*(b.max.z+b.min.z)/2))
@@ -804,9 +992,10 @@ function closeTour(){
  tiger.visible=true;rail.position.y=3.15;C.fov=58;C.updateProjectionMatrix()
  S.background.set(0xffe5ba);S.fog.color.copy(S.background);heavens.uniforms.dusk.value=0
  sun.position.set(-25,32,15);sun.target.position.set(0,0,0);sun.intensity=2.4;sky.intensity=1.7
+ sky.color.set(0xfffaff);sun.color.set(0xffdfae)
  for(let a of lamps)a.intensity=1.5
 }
-$('tourBtn').onclick=()=>{touring=true;$('tour').hidden=false;$('cover').hidden=true;visit(0)}
+$('tourBtn').onclick=()=>{loadResidents();touring=true;$('tour').hidden=false;$('cover').hidden=true;visit(0)}
 $('prevStop').onclick=()=>visit(sceneIndex-1)
 $('nextStop').onclick=()=>visit(sceneIndex+1)
 $('exitTour').onclick=closeTour
@@ -816,7 +1005,7 @@ function landscape(now,dt){
  C.position.set(...from);C.position.x+=drift*f;C.position.y+=.13*f;C.lookAt(targetPoint);C.fov=sceneIndex===0?65:53;C.updateProjectionMatrix()
  sun.target.position.copy(targetPoint);sun.position.copy(targetPoint).add(new V(-25,31,17))
  rail.position.y=sceneIndex===0?0:3.15
- sun.intensity=3.2-dusk*2.5;sky.intensity=1.8-dusk*.9
+ sun.intensity=3.2-dusk*2.5;sky.intensity=1.8-dusk*.9;sky.color.set(0xe2f0ff);sun.color.set(0xffdfa9)
  S.background.set(0xffe5ba).lerp(new T.Color(0x455779),dusk);S.fog.color.copy(S.background);heavens.uniforms.dusk.value=dusk
  for(let a of lamps)a.intensity=1.5+12*dusk
  tiger.visible=sceneIndex===2||sceneIndex===3
@@ -828,11 +1017,39 @@ function landscape(now,dt){
  water.material.uniforms.clock.value=now*.001;eleMix?.update(dt);drawWorld()
 }
 let inspecting=false,az=.48,el=.085,range=1.26,portrait=true,showPause=false,coat=[]
+// One tile shared by the skin and all six guard-hair layers. Its mipmaps
+// average away subpixel strands instead of flashing between light and dark.
+function makeFurTile(){
+ const size=256,data=new Uint8Array(size*size)
+ let seed=773
+ for(let i=0;i<data.length;i++){
+  seed=seed*48271%2147483647
+  data[i]=seed&255
+ }
+ const tex=new T.DataTexture(data,size,size,T.RedFormat)
+ tex.wrapS=tex.wrapT=T.RepeatWrapping
+ tex.generateMipmaps=true
+ tex.minFilter=T.LinearMipmapLinearFilter
+ tex.magFilter=T.LinearFilter
+ tex.needsUpdate=true
+ return tex
+}
+const furTile=makeFurTile()
+function coatShader(shader){
+ shader.uniforms.fibers={value:furTile}
+ shader.fragmentShader='uniform sampler2D fibers;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+ #include <map_fragment>
+ vec2 flow=vMapUv*vec2(10.,2.4);
+ flow.x+=.045*sin(flow.y*17.+flow.x*3.)+.012*sin(flow.y*43.);
+ float hair=texture2D(fibers,flow).r;
+ diffuseColor.rgb*=.76+.48*hair;
+ `)
+}
 function groom(m){
  for(let k=1;k<=5;k++){
  let f=k/5,mat=m.material.clone()
- mat.side=T.FrontSide;mat.alphaTest=.32;mat.transparent=true;mat.opacity=.38*(1-f*.52);mat.depthWrite=false;mat.roughness=.88
- if(mat.emissive)mat.emissive.setScalar(.06)
+ mat.side=T.FrontSide;mat.alphaTest=.32;mat.transparent=true;mat.opacity=.40*(1-f*.5);mat.depthWrite=false;mat.roughness=.88
+ if(mat.emissive)mat.emissive.setScalar(.07)
  mat.customProgramCacheKey=()=>'guardhair_v2_'+k
  mat.onBeforeCompile=q=>{
  let depth=f.toFixed(4)
@@ -841,19 +1058,14 @@ function groom(m){
  float reach=mix(.0065,.0012,smoothstep(1.16,1.45,position.z))*smoothstep(.05,.32,position.y);
  transformed+=reach*${depth}*(normal+vec3(.0,-.52,-.64)*${depth});
  `)
- q.fragmentShader=q.fragmentShader.replace('#include <map_fragment>',`
- #include <map_fragment>
- vec2 fiber=floor(vMapUv*vec2(880.,680.));
- vec3 h=fract(fiber.xyx*vec3(.1031,.1030,.0973));
- h+=dot(h,h.yzx+33.33);
- float rnd=fract((h.x+h.y)*h.z);
- float keep=smoothstep(.42+.38*${depth},.88,rnd);
- if(keep<.04) discard;
- diffuseColor.a*=keep;
- diffuseColor.rgb*=mix(.80,1.08,rnd);
- `).replace('#include <opaque_fragment>',`
+ coatShader(q)
+ q.fragmentShader=q.fragmentShader.replace('#include <opaque_fragment>',`
+ float coverage=smoothstep(.42+.34*${depth},.72+.24*${depth},hair);
+ if(coverage<.04)discard;
+ diffuseColor.a*=coverage;
+ outgoingLight*=.88+.16*hair;
  float back=pow(clamp(1.-abs(dot(normalize(vViewPosition),normal)),0.,1.),3.2);
- outgoingLight+=vec3(.21,.105,.034)*back;
+ outgoingLight+=vec3(.19,.10,.038)*back;
  #include <opaque_fragment>
  `)}
  let layer=new T.SkinnedMesh(m.geometry,mat);layer.bind(m.skeleton,m.bindMatrix);layer.frustumCulled=false;layer.renderOrder=k;layer.receiveShadow=true;layer.name='Guard hair '+k
@@ -888,20 +1100,39 @@ function studio(dt,now){
  let distance=range*Math.max(1,1.45/C.aspect)
  C.fov=36;C.updateProjectionMatrix()
  C.position.copy(focusPoint).add(new V(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(distance));C.position.y=Math.max(.13,C.position.y);C.lookAt(focusPoint)
- fillLight.position.copy(C.position).add(new V(2,2,1));fillLight.target.position.copy(pos);fillLight.intensity=1.18;sun.position.set(-8,12,27);sun.target.position.copy(pos)
+ fillLight.position.copy(C.position).add(new V(2,2,1));fillLight.target.position.copy(pos);fillLight.intensity=.87;sun.position.set(-13,10,21);sun.target.position.copy(pos)
  drawWorld()
 }
+// Width and depth per unit of fitted height keep collisions independent of loading.
+const residents=[['elephant',-16,-17,3,1.77085442,.88374105],['gazelle',-6,27,1.3,.88976561,.23038038],['bear',11,30,1.5,.52524094,1.42513704],['elk',-11,30,2.2,.55912141,.94178178],['coyote',6,26,.85,2.01267276,.36699081]]
+let loadingResidents=false
+async function loadResidents(){
+ if(loadingResidents)return
+ loadingResidents=true
+ for(const [n,x,z,h] of residents){
+  await new Promise(resolve=>setTimeout(resolve,60))
+  try{
+   const a=await load(n)
+   fit(a.scene,x,z,h);shadow(x,z,h*2,h)
+   a.scene.traverse(o=>{if(o.isSkinnedMesh)o.castShadow=o.receiveShadow=true})
+   if(n==='elephant'&&a.animations.length){eleMix=new T.AnimationMixer(a.scene);eleMix.clipAction(a.animations[0]).play()}
+  }catch(e){console.warn(n,e)}
+ }
+}
 async function init(){
- let [g,...animals]=await Promise.all(['felis','elephant','gazelle','bear','elk','coyote'].map(load));tiger.add(g.scene);g.scene.traverse(o=>{if(o.isSkinnedMesh){o.material.emissiveMap=o.material.map;o.material.emissive.setScalar(.11);o.material.color.setScalar(1.26);o.material.map.anisotropy=12;o.material.roughness=.86
+ const gl=R.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
+ if(debug&&/swiftshader|llvmpipe|basic render/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))){
+  $('quality').value='.7';sun.castShadow=false;R.setPixelRatio(.7)
+ }
+ const [g,lead]=await Promise.all([load('felis'),models.rescueLead&&load('rescueLead').then(g=>rescueRig(g.scene)).catch(e=>{console.warn('Using backup ranger',e)})]);leadRig=lead;turns=turnLayer(g.scene);tiger.add(g.scene);g.scene.traverse(o=>{if(o.isSkinnedMesh){o.material.emissiveMap=o.material.map;o.material.emissive.setScalar(.12);o.material.color.setScalar(1.26);o.material.map.anisotropy=12;o.material.roughness=.86
  o.material.onBeforeCompile=q=>{
- q.fragmentShader=q.fragmentShader.replace('#include <map_fragment>',`
- #include <map_fragment>
- vec2 strand=floor(vMapUv*vec2(1800.,820.));
- float hair=fract(sin(dot(strand,vec2(12.9898,78.233)))*43758.5453);
- diffuseColor.rgb*=.95+.10*hair;
- `).replace('#include <opaque_fragment>',`
- float edge=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.8);
- outgoingLight+=vec3(.19,.102,.038)*edge*(.42+.58*hair);
+ coatShader(q)
+ q.fragmentShader=q.fragmentShader.replace('#include <opaque_fragment>',`
+ float edge=pow(clamp(1.-abs(dot(normalize(vViewPosition),normal)),0.,1.),3.);
+ float skyFacing=clamp(inverseTransformDirection(normal,viewMatrix).y*.5+.5,0.,1.);
+ outgoingLight*=mix(vec3(.84,.83,.81),vec3(1.10,1.06,1.025),skyFacing);
+ outgoingLight+=diffuseColor.rgb*vec3(.31,.24,.15)*skyFacing*sqrt(edge);
+ outgoingLight+=vec3(.34,.185,.073)*edge*(.45+hair)*(.64+.36*normal.y);
  #include <opaque_fragment>
  `)}
  }});mix=new T.AnimationMixer(g.scene)
@@ -909,23 +1140,46 @@ async function init(){
 for(let a of g.animations){let clip=mix.clipAction(a);motions[a.name.split('|')[1]]=clip;clip.play();clip.weight=0}
 walk.weight=1;body.traverse(o=>{if(o.isSkinnedMesh)feet.push(o)
 if(o.isBone&&/(Toe0|Finger0)$/.test(o.name)){let pad=shadow(0,0,.53,.62,tiger);pad.material=shadowMat.clone();pad.material.color.set(0x050504);paws.push([o,pad])}})
- headBone=body.getObjectByName('Bip01_Head')||null
  // The supplied howl starts with all four paws planted. Sample its quiet lead-in independently.
  let neutral=motions.Howl.getClip().clone();neutral.name='Stand'
  motions.Stand=mix.clipAction(neutral).play()
  motions.Stand.time=neutral.duration/16;motions.Stand.timeScale=0
  motions.Stand.weight=1;walk.weight=0;mix.update(0)
- for(let [n,x,z,h] of [['elephant',-16,-17,3],['gazelle',-6,27,1.3],['bear',11,30,1.5],['elk',-11,30,2.2],['coyote',6,26,.85]]){
- let a=animals.shift();fit(a.scene,x,z,h);solidModel(a.scene);shadow(x,z,h*2,h)
- if(n==='elephant'&&a.animations.length){eleMix=new T.AnimationMixer(a.scene);eleMix.clipAction(a.animations[0]).play()}
- }
+ for(const [,x,z,h,w,d] of residents)solid(x,z,h*w/2+.1,h*d/2+.1)
+
  S.traverse(o=>{if(o.isSkinnedMesh){o.castShadow=true;o.receiveShadow=true}})
 water.visible=false;tiger.visible=false
  await Promise.all([bark,stone,cast,concrete,paint,earthMat].map(m=>m.map.image?.decode?.().catch(()=>{})))
- probeCam.update(R,S);
- try{let pmrem=new T.PMREMGenerator(R);pmrem.compileCubemapShader();S.environment=pmrem.fromCubemap(env.texture).texture;S.environmentIntensity=.52;pmrem.dispose()}catch{}
- water.visible=true;tiger.visible=true
- groom(feet[0]);layers();$('roam').disabled=false;$('tourBtn').disabled=false;$('inspect').disabled=false;$('solo').disabled=false;resize();frame(performance.now());$('start').disabled=$('film').disabled=false;$('start').textContent='Play versus  →'
+ // Keep the full park out of the reflection bake.
+ const hidden=S.children.filter(o=>o.visible&&o!==dome&&!o.isLight)
+ // A lightweight copy of the actual forest canopy, baked once into the
+ // water and glass probe. No second scene render during matches.
+ const stand=new T.Group(),trunks=new T.CylinderGeometry(.65,1,1,5)
+ const crown=new T.IcosahedronGeometry(1,0)
+ const nearTrees=trees.filter(([x,z])=>Math.hypot(x+14,z+10)<35)
+ const stem=new T.InstancedMesh(trunks,new T.MeshBasicMaterial({color:0x493e2c}),nearTrees.length)
+ const leaves=new T.InstancedMesh(crown,new T.MeshBasicMaterial({color:0x476037}),nearTrees.length*3)
+ const mat=new T.Matrix4()
+ nearTrees.forEach(([x,z,w,h],i)=>{
+  stem.setMatrixAt(i,mat.makeScale(.24,h,.24).setPosition(x,h*.5,z))
+  for(let k=0;k<3;k++)leaves.setMatrixAt(i*3+k,mat.makeScale(w,w*.8,w).setPosition(x+Math.sin(i+k*2)*w*.7,h*.76+k*.5,z+Math.cos(i+k*2)*w*.72))
+ })
+ stand.add(stem,leaves);S.add(stand)
+ hidden.forEach(o=>o.visible=false)
+ const shadows=R.shadowMap.enabled
+ R.shadowMap.enabled=false
+ try{probeCam.update(R,S);let pmrem=new T.PMREMGenerator(R);pmrem.compileCubemapShader();S.environment=pmrem.fromCubemap(env.texture).texture;S.environmentIntensity=.48;pmrem.dispose()}finally{
+  R.shadowMap.enabled=shadows
+  S.remove(stand)
+  for(const o of [stem,leaves]){o.dispose();o.geometry.dispose();o.material.dispose()}
+  hidden.forEach(o=>o.visible=true)
+  water.visible=true;tiger.visible=true
+ }
+ groom(feet[0])
+ // Portrait layer avoids drawing the entire park behind the menu.
+ tiger.traverse(o=>o.layers.enable(2))
+ S.traverse(o=>{if(o.isLight)o.layers.enable(2)})
+ layers();$('roam').disabled=false;$('tourBtn').disabled=false;$('inspect').disabled=false;$('solo').disabled=false;resize();frame(performance.now());$('start').disabled=$('film').disabled=false;$('start').textContent='Start rescue  →'
 }
 let wheels=[]
 function part(x,y,z,w,h,d,color){return rounded(truck,color,x,y,z,w,h,d,Math.min(.065,w*.19,h*.19,d*.19))}
@@ -973,6 +1227,10 @@ truck.traverse(o=>{if(o.isMesh)o.castShadow=true})
 shadow(0,0,4,7,truck);truck.visible=false
 
 function ring(color,size){let o=mesh(new T.RingGeometry(size-.13,size,64),new T.MeshBasicMaterial({color,side:T.DoubleSide}));o.rotation.x=-pi/2;o.visible=false;return o}
+const gateZone=ring(0x70ffb0,2.15)
+gateZone.position.set(0,.06,30);gateZone.visible=false
+const townLine=mesh(new T.PlaneGeometry(.35,68),new T.MeshBasicMaterial({color:0xff9944}),-32,.045,0)
+townLine.rotation.x=-pi/2;townLine.visible=false
 let target=ring(0xffbd4a,3),guide=ring(0x81ffe1,1.9)
 // Spatial buckets hold conservative obstacle footprints in world metres.
 const grid=new Map(),bucket=(x,z)=>Math.floor(x/4)*1024+Math.floor(z/4)
@@ -996,6 +1254,7 @@ for(let side of [-1,1]){
  solid(side*18,23,15.4,.36);solid(side*3,28.8,.21,5.8);solid(side*4,21,.55,.55,true)}
 const empty=[]
 function blocked(x,z,r){
+ if(duel&&barrierNear(x,z,r))return true
  for(let o of grid.get(bucket(x,z))||empty){
  let dx=Math.abs(x-o.x),dz=Math.abs(z-o.z)
  if(dx>=o.w+r||dz>=o.d+r)continue
@@ -1033,7 +1292,9 @@ function ground(lift=0){
  tiger.updateMatrixWorld(true)
  for(let [bone,pad] of paws){
  tiger.worldToLocal(bone.getWorldPosition(probe));pad.position.set(probe.x,.031,probe.z)
- pad.material.opacity=T.MathUtils.clamp(1.2-probe.y*2.7,0,1)
+ const height=Math.max(0,probe.y)
+ pad.scale.setScalar(.77+Math.min(height, .4)*1.8)
+ pad.material.opacity=1-T.MathUtils.smoothstep(height,.06,.40)
  pad.visible=lift>-.06
  }
 }
@@ -1088,10 +1349,11 @@ let downpour=new T.LineSegments(rainGeometry,new T.ShaderMaterial({
  float top=float(gl_VertexID%2);
  vec2 flatPos=mod(position.xz-cameraPosition.xz+vec2(16.)+tick*vec2(1.2,.2),32.)-16.;
  vec2 xz=cameraPosition.xz+flatPos;
- vec3 p=vec3(xz.x-.028*top,age+.31*top,xz.y-.004*top);
+ float drop=.55+.74*fract(position.x*13.23+position.z*7.75);
+ vec3 p=vec3(xz.x-.028*top*drop,age+.31*top*drop,xz.y-.004*top*drop);
  float mist=1.-smoothstep(8.,16.,length(flatPos));
  float roof=float((abs(xz.x)<19.6&&xz.y>34.&&xz.y<42.5&&age<4.8)||(abs(xz.x)<4.2&&abs(xz.y-23.)<1.&&age<4.4)||(abs(abs(xz.x)-13.75)<3.3&&abs(xz.y-26.8)<1.7&&age<2.8));
- brightness=(1.-roof)*mist*(.048+.26*top)*smoothstep(.6,2.,length(flatPos));
+ brightness=(1.-roof)*mist*drop*(.04+.21*top)*smoothstep(.6,2.,length(flatPos));
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
  }`,
  fragmentShader:`
@@ -1133,7 +1395,7 @@ function photo(){
  if(!photograph){pitch=0;orbit=0}
 }
 $('cleanView').onclick=photo
-$('roam').onclick=()=>{
+$('roam').onclick=()=>{loadResidents();
  explore=true;solo=true;document.body.classList.add('roam');start(false);time=0
  $('pause').querySelector('h2').textContent='Explore Vandalur'
  let info=$('pause').querySelectorAll('p')
@@ -1201,9 +1463,15 @@ function cue(f,delay=0){
  osc.frequency.value=f;gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(.034,at+.025);gain.gain.exponentialRampToValueAtTime(.0001,at+.48);osc.connect(gain);gain.connect(ac.destination);osc.start(at);osc.stop(at+.5)
 }
 function syncAudio(){if(ac){if(muted||paused)ac.suspend();else ac.resume()}}
+function updateToolInfo(){
+ hudText('toolInfo','Drone '+(time<flightAt?Math.ceil(flightAt-time)+'s':'ready')+' · Tracker '+(time<scannerAt?Math.ceil(scannerAt-time)+'s':'ready')+' · '+(eligibility()||'Safe to sedate'))
+}
 function pauseGame(p){
  if(!live||done||resolved)return
- if(duel&&p){release();precision(false)}dragLook=false;paused=p;if(duel&&!p&&!unlockWanted)capture();keys={};drag=false;last=0;$('pause').hidden=!paused;syncAudio()
+ if(duel&&p){
+ walkHeld=false
+ updateToolInfo()
+ release();precision(false)}dragLook=false;paused=p;if(duel&&!p&&!unlockWanted)capture();keys={};drag=false;if(!duel)last=0;$('pause').hidden=!paused;syncAudio()
 }
 $('resume').onclick=()=>pauseGame(false)
 $('leave').onclick=()=>location.reload()
@@ -1223,19 +1491,19 @@ onkeydown=e=>{if(touring){if(e.code==='Escape')closeTour();if(e.code==='ArrowRig
  if(paused)return
  if(time<0&&e.code==='Enter'){$('skip').click();return}
  if(time<0||(!explore&&time>=180)||auto)return
- if(duel&&e.code==='KeyQ'&&time>dashEnd+3&&energy>=24&&!winded&&time-jump>.85&&Math.hypot(pos.x+14,pos.z+10)>5&&!keys.KeyS&&!keys.KeyC){dashEnd=time+.64;energy-=24;resting=false;voice=-10}
+ if(duel&&humanTiger&&time>=boltUntil&&e.code==='KeyQ'&&time>dashEnd+3&&energy>=24&&!winded&&time-jump>.85&&Math.hypot(pos.x+14,pos.z+10)>5&&!keys.KeyS&&!keys.KeyC){dashEnd=time+.64;energy-=24;resting=false;voice=-10}
  if(duel&&e.code==='KeyZ'){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{});return}
+ if(duel&&!humanTiger&&e.code==='KeyV'){cycleCamera();return}
  if(duel){tool(e.code);if(e.code.startsWith('Arrow'))e.preventDefault()}
  if(!duel&&explore&&e.code==='KeyL')lightMode();if(!duel&&explore&&e.code==='KeyT')changeWeather()
  if(!duel&&explore&&e.code==='KeyB')photo();if(!duel&&explore&&e.code==='KeyJ')savePhoto()
  if(!duel&&explore&&e.code==='KeyN')selectLocation(selected+1)
  keys[e.code]=1
+ if(duel&&(!humanTiger||time<boltUntil))return
  let pond=Math.hypot(pos.x+14,(pos.z+10)*1.04)
- if(e.code==='Space'){
-  if(time-jump>.72&&pond>5)tigerJumpBuf=time+.16
-  if(time-jump>1.05&&time-voice>2&&pond>5){
-   if(energy>=15&&!winded){jump=time;tigerJumpBuf=-10;resting=false;energy-=15;if(duel&&time<dashEnd)speed=Math.max(speed,8.8)}else notice('Rest to recover stamina')}
- }
+ if(duel&&e.code==='Space'&&time<dashEnd)return
+ if(e.code==='Space'&&time-jump>1.05&&time-voice>2&&pond>5){
+ if(energy>=15&&!winded){jump=time;resting=false;energy-=15}else notice('Rest to recover stamina')}
  if(['KeyR','KeyG'].includes(e.code)&&time-voice>2&&time-jump>.85&&pond>4.9&&Math.abs(speed)<.35){
  resting=false;snarl=e.code==='KeyG';voice=time;motions.Howl.reset().play();if(!muted)sound(snarl)}
  if(e.code==='KeyX'&&time-jump>.85&&pond>4.9&&Math.abs(speed)<.35){resting=!resting;voice=-10}
@@ -1247,16 +1515,26 @@ onblur=()=>{keys={};drag=false;if(live&&!done)pauseGame(true)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame(true)})
 $('solo').onclick=()=>{solo=true;start(false)}
 $('quality').onchange=()=>{let q=+$('quality').value;R.setPixelRatio(q);sun.castShadow=q>.7;layers();resize()}
-function start(a){if(live)return;keys={};time=-11;last=0;walk.reset().play();walk.weight=0;motions.Stand.weight=1;try{ac=new AudioContext();forestAudio()}catch{};auto=a;live=true;layers();document.body.classList.add(auto?'film':solo?'solo':'team');$('cover').hidden=true;$('hud').hidden=false;pos.set(0,0,30);resize();$('order').textContent=a?'Story mode · Automatic guidance':solo?'Solo • Follow the arrow to six stops and drink on day eight.':'Click inside the gold circle. Keep your guide there until T37 arrives.'}
+function start(a){if(live)return;loadResidents();keys={};time=-11;last=0;walk.reset().play();walk.weight=0;motions.Stand.weight=1;try{ac??=new AudioContext();forestAudio()}catch{};auto=a;live=true;layers();document.body.classList.add(auto?'film':solo?'solo':'team');$('cover').hidden=true;$('hud').hidden=false;pos.set(0,0,30);resize();$('order').textContent=a?'Story mode · Automatic guidance':solo?'Solo • Follow the arrow to six stops and drink on day eight.':'Click inside the gold circle. Keep your guide there until T37 arrives.'}
 $('start').onclick=()=>start(false);$('film').onclick=()=>start(true);$('home').onclick=()=>location.reload()
 let wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 let ambience,stepSample
 const prints=[],lastPrint=new V(0,0,16)
 let pawIndex=0
 const ink=canvas(128)
-ink.fillStyle='#221809'
+ink.fillStyle='#271905'
+ink.shadowColor='#e2ac68aa';ink.shadowOffsetY=3;ink.shadowBlur=2
 for(let [x,y,w,h] of [[64,86,33,26],[23,52,12,16],[49,34,12,17],[79,34,12,17],[105,52,12,16]]){
- ink.beginPath();ink.ellipse(x,y,w,h,0,0,pi*2);ink.fill()
+ ink.beginPath()
+ if(y===86){
+  ink.moveTo(28,99)
+  ink.bezierCurveTo(26,83,49,54,64,65)
+  ink.bezierCurveTo(82,54,104,87,100,99)
+  ink.bezierCurveTo(94,115,81,102,76,108)
+  ink.quadraticCurveTo(64,118,52,108)
+  ink.bezierCurveTo(46,102,33,115,28,99)
+ }else ink.ellipse(x,y,w,h,(x-64)*.009,0,pi*2)
+ ink.fill()
 }
 const pawStamp=new T.CanvasTexture(ink.canvas),stampPlane=new T.PlaneGeometry(.245,.26)
 function tracks(wet,air,quiet){
@@ -1381,17 +1659,57 @@ function report(){
  let stars=1+Number(links===8)+Number(extra>=5)
  return (links>=6&&checked[7]&&waterDone?'★'.repeat(stars)+'☆'.repeat(3-stars)+'   ·   ':'')+links+' / 8 confirmed   ·   '+extra+' / 8 bonus actions   ·   '+(waterDone?'Drank at pond':'Water missed')
 }
+const morningSky=new T.Color(0xc2e4ff)
+// Bake defocused forest light once without rendering the whole park.
+function forestPortrait(){
+ const c=document.createElement('canvas')
+ c.width=960;c.height=540
+ const ctx=c.getContext('2d')
+ let state=137
+ const sample=()=> (state=state*48271%2147483647)/2147483647
+ const glow=ctx.createRadialGradient(710,165,14,710,165,470)
+ glow.addColorStop(0,'#eac68a');glow.addColorStop(.52,'#50654f')
+ glow.addColorStop(1,'#082022')
+ ctx.fillStyle=glow;ctx.fillRect(0,0,960,540)
+ ctx.filter='blur(10px)'
+ ctx.strokeStyle='rgba(9,34,29,.32)'
+ ctx.beginPath()
+ for(let i=0;i<18;i++){
+  const x=sample()*1024
+  ctx.moveTo(x,560);ctx.lineTo(x+sample()*170-85,-20)
+ }
+ ctx.lineWidth=29;ctx.stroke()
+ ctx.filter='none'
+ for(let i=0;i<310;i++){
+  const x=sample()*960,y=sample()**2*370,r=5+sample()*42
+  const spot=ctx.createRadialGradient(x,y,r*.49,x,y,r)
+  const color=i%4?'19,46,32':'255,234,159'
+  spot.addColorStop(0,'rgba('+color+',.16)');spot.addColorStop(1,'rgba('+color+',0)')
+  ctx.fillStyle=spot;ctx.fillRect(x-r,y-r,2*r,2*r)
+ }
+ const ground=ctx.createLinearGradient(0,220,0,540)
+ ground.addColorStop(0,'#0b232200');ground.addColorStop(1,'#081c1d')
+ ctx.fillStyle=ground;ctx.fillRect(0,220,960,320)
+ const texture=new T.CanvasTexture(c)
+ texture.colorSpace=T.SRGBColorSpace
+ return texture
+}
+const portraitBackdrop=forestPortrait()
 function frame(now){
  if(!live&&!inspecting&&!touring&&last&&now-last<32){requestAnimationFrame(frame);return}
- let dt=last?(now-last)/1000:0;last=now
- if(done)return;requestAnimationFrame(frame);if(paused)return
+ let dt=last?Math.max(0,(now-last)/1000):0;last=now
+ if(done)return;requestAnimationFrame(frame);if(paused&&!duel)return
  wind.value=now*.001+wetness.value*.31*Math.sin(now*.0017);leafFall(now*.001);if(touring){landscape(now,dt);return}if(inspecting){studio(dt,now);return}
  fillLight.intensity=live?.31:.78;fillLight.position.copy(C.position).add(new V(2,3,1));fillLight.target.position.copy(pos);if(!live){
- pos.set(0,0,19);tiger.rotation.y=-.16;C.position.set(1.96+.085*Math.sin(now*.0004),.98,22.4);C.lookAt(-1.13,.8,20.45);motions.Stand.time=motions.Stand.getClip().duration*(.066+.027*Math.sin(now*.0014));body.scale.y=1+.007*Math.sin(now*.0026);mix.update(dt);ground()
+ pos.set(0,0,19);tiger.rotation.y=-.16;C.position.set(1.83+.065*Math.sin(now*.0004),.92,22.15);C.lookAt(-1.07,.8,20.45);motions.Stand.time=motions.Stand.getClip().duration*(.066+.027*Math.sin(now*.0014));body.scale.y=1+.007*Math.sin(now*.0026);mix.update(dt);ground()
  }else{
- time+=dt;dt=Math.min(dt,duel?.12:20);if(duel&&resolved){finale(dt);return}
+ if(duel&&!resolved&&pos.x<=-25)skills.road+=Math.min(dt,180-time)
+ time+=dt;
+ if(duel&&!resolved&&time>=180){time=180;finishMatch('Timeout');return}
+ dt=Math.min(dt,duel?.12:20);if(duel&&resolved){finale(dt);return}
  $('skip').hidden=time>=0;$('toast').hidden=time>=toastUntil||time<0
  document.body.classList.toggle('cinema',time<0||(!explore&&time>=180))
+ if(duel)paceMatch()
  if(time<0){
 let f=(time+11)/11
  rail.position.y=3.15*T.MathUtils.smoothstep(f,.045,.31)
@@ -1407,7 +1725,7 @@ if(f<.195){
  C.lookAt(0,1.42,32.3)
 }
 $('day').textContent='05 DECEMBER   /   DRAMATIZED ESCAPE';$('chapter').textContent=f<.45?'Inside the rescue yard':'Into the forest';$('story').textContent='The exact way T37 got out remains unconfirmed.';$('clock').textContent='03:00';map(0,16);drawWorld();return}
-if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;walk.weight=0;mix.update(0);ground()}pos.set(0,0,duel?16:explore?30:20);dt=Math.min(dt,time)};let i=explore?0:Math.floor(time/22.5),u=time%22.5/22.5
+if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;walk.weight=0;mix.update(0);ground()}if(expedition)pos.set(-18.65,0,-5.43);else pos.set(0,0,duel?16:explore?30:20);dt=Math.min(dt,time)};let i=explore?0:Math.floor(time/22.5),u=time%22.5/22.5
  if(!explore&&!auto&&time<180&&links>=6&&checked[7]&&waterDone)time=180,i=8
  if(!explore&&time>=180&&!auto&&(links<6||!checked[7]||!waterDone)){
  done=true;ambience?.stop();$('hud').hidden=true;$('end').hidden=false
@@ -1430,37 +1748,30 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  let aim=Math.atan2(x-pos.x,z-pos.z),dist=Math.hypot(x-pos.x,z-pos.z)
  jam=false
  
- let prevHeadingTick=heading
+ const separation=pos.distanceTo(ranger)
+ guiding=duel&&!humanTiger&&routeNoise()<0&&time>=boltUntil&&(followGuide||!!keys.KeyG)&&stress<50&&separation>=3&&separation<=14
+ let travelled=0,initialFacing=heading
  const ticks=Math.ceil(dt*90)
  for(let j=0;j<ticks;j++){
  let prev=heading,ox=pos.x,oz=pos.z,d=dt/ticks
  let age=time-dt+j*d-jump,aloft=age>=0&&age<.85
- // Execute buffered jump immediately on touchdown for snappy Free Fire agility
- if(!aloft&&tigerJumpBuf>=time-dt+j*d&&time-dt+j*d-jump>1.0&&energy>=15&&!winded&&Math.hypot(ox+14,(oz+10)*1.04)>5){
-  jump=time-dt+j*d;tigerJumpBuf=-10;resting=false;energy-=15;age=0;aloft=true
-  if(duel&&time<dashEnd)speed=Math.max(speed,8.8)
- }
  let wet=Math.hypot(ox+14,(oz+10)*1.04)<4.4
  let burst=duel&&time-dt+j*d<dashEnd&&!aloft&&!wet&&!keys.KeyC&&!keys.KeyS
- let sedated=duel&&time-dt+j*d<tigerSlowUntil
  let sprint=!auto&&!aloft&&!wet&&!keys.KeyS&&keys.KeyW&&(keys.ShiftLeft||keys.ShiftRight)&&!keys.KeyC&&!winded
- if(auto){
+ if(duel&&(!humanTiger||time-dt+j*d<boltUntil))steerTiger(d,wet,time-dt+j*d)
+ else if(auto){
  dist=Math.hypot(x-ox,z-oz);aim=Math.atan2(x-ox,z-oz)
  heading+=T.MathUtils.clamp(wrap(aim-heading),-d*2,d*2)
  speed=Math.min(1.75,Math.max(0,dist-.4))*Math.max(0,Math.cos(heading-aim))
- }else{
- const grip=(wet?.66:(trail(ox,oz)?1.05:.92))*(1-.20*wetness.value)
+ }else if(!aloft){
+ const grip=wet?.62:(trail(ox,oz)?1:.87)*(1-.24*wetness.value)
  const turn=(keys.KeyA||0)-(keys.KeyD||0)
- const turnRate=aloft?.95:Math.min(2.65,11.8/Math.max(1,Math.abs(speed)))*Math.sqrt(grip)
- heading+=turn*d*turnRate
- if(!aloft){
-  const dir=(burst||keys.KeyW?1:0)-(keys.KeyS||0)
-  let targetSpeed=dir*(dir<0?(wet?1.1:1.8):wet?1.45:keys.KeyC?1.15:burst?9.8:sprint?(turn?6.4:8.4):winded?2.2:keys.KeyE?4.8:2.6)
-  if(sedated)targetSpeed*=.68
-  const braking=speed*targetSpeed<0||Math.abs(targetSpeed)<Math.abs(speed)
-  const impulse=d*(wet&&Math.abs(speed)>1.4?18:grip*(braking?19:burst?34:14))
-  speed+=T.MathUtils.clamp(targetSpeed-speed,-impulse,impulse)
- }
+ heading+=turn*d*Math.min(2.35,10.5/Math.max(1,Math.abs(speed)))*Math.sqrt(grip)
+ const dir=(burst||keys.KeyW?1:0)-(keys.KeyS||0)
+ const targetSpeed=(duel?tigerPace():1)*dir*(dir<0?(wet?1:1.6):wet?1.35:keys.KeyC?1:burst?9.3:sprint?(turn?5.8:8):winded?2.1:keys.KeyE?4.6:2.4)
+ const braking=speed*targetSpeed<0||Math.abs(targetSpeed)<Math.abs(speed)
+ const impulse=d*(wet&&Math.abs(speed)>1.4?18:grip*(braking?16:burst?29:11))
+ speed+=T.MathUtils.clamp(targetSpeed-speed,-impulse,impulse)
  }
  if(!fits(ox,oz,heading)){
  let changed=false
@@ -1475,7 +1786,7 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  if(fits(nx,pos.z,heading))pos.x=nx
  else if(fits(pos.x,nz,heading))pos.z=nz
  }
- let moved=Math.hypot(pos.x-ox,pos.z-oz)
+ let moved=Math.hypot(pos.x-ox,pos.z-oz);travelled+=moved
  if(!auto&&moved<Math.abs(speed)*d*.99)speed=Math.sign(speed)*moved/d
  if(moved<.0001&&Math.abs(speed)>.08){jam=true;speed=0}
  let draining=!burst&&sprint&&moved>d*2.55
@@ -1489,14 +1800,20 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  tiger.rotation.y=heading
 
  let pond=Math.hypot(pos.x+14,(pos.z+10)*1.04),swim=pond<3.6,leap=time-jump,air=leap>=0&&leap<.85,roar=time-voice<(snarl?1:2)
+ if(duel){
+  still=travelled<.00001&&Math.abs(heading-initialFacing)<.00001&&!air&&!swim&&time>=boltUntil&&Math.abs(speed)<.04?still+dt:0
+  boundary();if(resolved)return
+ }
  let drink=pond<6&&!swim&&!air&&!roar&&Math.abs(speed)<.15&&(keys.KeyF||auto&&i===7&&dist<1)
- let crouch=!air&&!swim&&!drink&&!roar&&(keys.KeyC||auto&&i===2)
+ let crouch=(!duel||time>=boltUntil)&&!air&&!swim&&!drink&&!roar&&(keys.KeyC||auto&&i===2)
  if(drink||swim||crouch||Math.abs(speed)>.2)resting=false
  if(drink&&i===7&&dist<3.3){let turn=wrap(Math.atan2(-14-pos.x,-10-pos.z)-heading);let h=heading+T.MathUtils.clamp(turn,-dt*3,dt*3);if(fits(pos.x,pos.z,h))heading=tiger.rotation.y=h}
   drone.visible=i>=2&&i<7;drone.rotation.y=time*.34;drone.rotation.z=.08*Math.sin(time*1.3);drone.position.set((mark?.x??x)+4*Math.sin(time),3.7,(mark?.z??z)+4*Math.cos(time));rotors.forEach(o=>o.rotation.y=time*50)
  let alert=drone.visible&&Math.hypot(pos.x-drone.position.x,pos.z-drone.position.z)<5||Math.hypot(pos.x+16,pos.z+17)<5||Math.hypot(pos.x-3,pos.z-21)<4
  let hidden=crouch&&!trail(pos.x,pos.z)&&trees.some(([x,z])=>Math.hypot(x-pos.x,z-pos.z)<3);drone.visible=drone.visible&&!hidden;let action=swim?'Swimming':air?'Jump':drink?'Drinking':roar?snarl?'Growl':'Roar':resting?'Resting':crouch?'Crouch':Math.abs(speed)>6?'Sprint':Math.abs(speed)>3?'Run':Math.abs(speed)>.1?'Walk':alert?'Alert':'Breathing'
- let gait=Math.abs(speed),mode=swim?'Walk Fast':air?'Run':drink?'Eat':roar?'Howl':resting?'Idle_Lie Prone':gait<.12?'Stand':gait>=4.1?'Run':gait>2.6?'Walk Fast':'Walk'
+ const yawRate=duel&&dt>0?wrap(heading-initialFacing)/dt:0
+ const pivot=Math.min(1.45,Math.abs(yawRate)*.55)
+ let gait=Math.max(Math.abs(speed),pivot),mode=swim?'Walk Fast':air?'Run':drink?'Eat':roar?'Howl':resting?'Idle_Lie Prone':gait<.12?'Stand':gait>=4.1?'Run':gait>2.6?'Walk Fast':'Walk'
  if(mode!==lastAct){
  let a=motions[mode],old=motions[lastAct]
  if(['Eat','Idle_Lie Prone'].includes(mode))a.time=0
@@ -1504,24 +1821,24 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  lastAct=mode}
  for(let [name,a] of Object.entries(motions)){
  a.weight=T.MathUtils.damp(a.weight,+(name===mode),resting?5:air?16:9,dt)
- a.timeScale=name==='Eat'||name==='Idle_Lie Prone'||name==='Howl'?1:air?.52:swim?.7:speed/(name==='Run'?6:name==='Walk Fast'?3:1.65)
+ a.timeScale=name==='Eat'||name==='Idle_Lie Prone'||name==='Howl'?1:air?.52:swim?.7:(speed<0?-gait:gait)/(name==='Run'?6:name==='Walk Fast'?3:1.65)
  if(name==='Stand'){a.timeScale=0;a.time=a.getClip().duration*(.065+.026*Math.sin(time*1.5))}
  }
+ if(duel)turns.reset()
  mix.update(dt)
+ if(duel)turns.apply(air||swim?0:yawRate,dt)
  let elevation=(air?4.905*leap*(.85-leap):0)-.7*T.MathUtils.smoothstep(5-pond,0,1.4)+(swim?.024*Math.sin(time*5):0)
  let bodyPitch=air?-.22*Math.sin(leap/.85*2*pi):swim?-.14:0
- const turnDelta=dt>0?wrap(heading-prevHeadingTick)/dt:0
- tigerTurnLean=T.MathUtils.damp(tigerTurnLean,T.MathUtils.clamp(-turnDelta*Math.min(1,Math.abs(speed)/5)*.11,-.22,.22),10,dt)
+ tigerTurnLean=T.MathUtils.damp(tigerTurnLean,T.MathUtils.clamp(-yawRate*Math.min(1,Math.abs(speed)/5)*.1,-.2,.2),10,dt)
  body.rotation.x=T.MathUtils.damp(body.rotation.x,bodyPitch,14,dt)
  body.rotation.z=tigerTurnLean
  body.scale.y=T.MathUtils.damp(body.scale.y,(crouch?.77:alert?.96:1)+.009*Math.sin(time*(alert?6:3)),10,dt)
- // Landing dip & paw dust/water splash VFX
- if(wasTigerAir&&!air){tigerLandDip=.16;spawnBurst(new V(pos.x,.08,pos.z),pond<4.6?'water':'dirt')}
+ if(wasTigerAir&&!air){tigerLandDip=.15;spawnBurst(new V(pos.x,.08,pos.z),pond<4.6?'water':'dirt')}
  wasTigerAir=air;tigerLandDip*=Math.exp(-11*dt)
  puffClock+=dt
- if(!air&&Math.abs(speed)>3.4&&puffClock>(time<dashEnd?.045:.11)){
+ if(!air&&Math.abs(speed)>3.4&&puffClock>.11){
   puffClock=0
-  spawnPuff(pos.x-Math.sin(heading)*.5+(Math.random()-.5)*.35,.07,pos.z-Math.cos(heading)*.5+(Math.random()-.5)*.35,(Math.random()-.5)*.7,.6+Math.random()*.5,(Math.random()-.5)*.7,pond<4.6?0xcaf5ff:0xbca47d,time<dashEnd?.68:.44,.38,2.4,pond<4.6?5:0,2.5)
+  spawnPuff(pos.x-Math.sin(heading)*.5+(Math.random()-.5)*.35,.07,pos.z-Math.cos(heading)*.5+(Math.random()-.5)*.35,(Math.random()-.5)*.6,.55+Math.random()*.45,(Math.random()-.5)*.6,pond<4.6?0xcaf5ff:0xbca47d,.44,.38,2.2,pond<4.6?5:0,2.5)
  }
   ground(elevation)
  if(i===7&&!waterDone){
@@ -1583,23 +1900,28 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  $('waterBar').hidden=i!==7;$('fill').style.width=(waterDone?100:Math.min(100,waterTime*50))+'%'
  map(x,z)
  }
- let night=explore?[.025,.39,.97,.5-.5*Math.cos(time*pi/60)][lightIndex]:.5-.5*Math.cos(u*2*pi);for(let l of lamps)l.intensity=1.5+night*10
+ let night=explore?[.025,.39,.97,.5-.5*Math.cos(time*pi/60)][lightIndex]:.5-.5*Math.cos(u*2*pi);if(duel)night=matchLight(night);for(let l of lamps)l.intensity=1.5+night*10
  heavens.uniforms.dusk.value=night;S.background.set(0xffe5ba).lerp(new T.Color(0x465979),night);S.fog.color.copy(S.background);sun.intensity=3.15-2.8*night;sky.intensity=1.58-.78*night;sky.color.set(0xfffaff).lerp(new T.Color(0x8fb5ff),night)
  atmosphere(night,dt)
  if(explore)conditions(night,dt)
+ if(duel){
+  const mist=1-T.MathUtils.smoothstep(time,22,32)
+  S.fog.density=T.MathUtils.lerp(S.fog.density,.034,mist)
+  S.fog.color.lerp(new T.Color(0xb4cdcc),mist*.79)
+  sky.color.lerp(morningSky,mist*.42)
+  sun.intensity+=mist*.56
+  S.background.copy(S.fog.color)
+ }
  let f=new V(Math.sin(heading),0,Math.cos(heading))
  let rear=duel&&keys.Tab;tiger.visible=!eye||!!rear
- // Dynamic tiger FOV punch on sprint/dash + dart-hit camera shake
  tigerShake*=Math.exp(-11*dt)
- const shakeX=tigerShake>.01?(Math.random()-.5)*tigerShake*.16:0
- const shakeY=tigerShake>.01?(Math.random()-.5)*tigerShake*.12:0
- const desiredTigerFov=duel?(time<dashEnd?70:Math.abs(speed)>5.2?64:58):58
- tigerFov=T.MathUtils.damp(tigerFov,desiredTigerFov,9,dt)
- if(Math.abs(C.fov-tigerFov)>.05){C.fov=tigerFov;C.updateProjectionMatrix()}
+ const shakeX=tigerShake>.01?(Math.random()-.5)*tigerShake*.14:0
+ const shakeY=tigerShake>.01?(Math.random()-.5)*tigerShake*.11:0
  if(eye&&!rear){C.position.copy(pos).addScaledVector(f,1.25);C.position.y=(resting?.53:drink?.64:1.09*body.scale.y)+body.position.y+.035*Math.sin(time*9)*Math.min(1,Math.abs(speed))-tigerLandDip*.5+shakeY;C.lookAt(pos.clone().addScaledVector(f,10).add(new V(shakeX,.74+shakeY,0)))}
  else{if(!drag&&!photograph)orbit*=Math.exp(-dt*1.8)
  angle+=wrap(heading-angle)*(1-Math.exp(-dt*15))
- let a=angle+(rear?pi:auto?1.12*Math.sin(time*.33):orbit+.15),radius=auto?3.85:zoom
+ const wide=duel&&perspective==='tiger'&&!rear
+ let a=angle+(rear?pi:auto?1.12*Math.sin(time*.33):orbit+(wide?.32:.15)),radius=wide?4.8:auto?3.85:zoom
  for(let [x,z] of trees){let dx=pos.x-x,dz=pos.z-z,k=dx*Math.sin(a)+dz*Math.cos(a);if(k>1&&k<radius+.4&&Math.abs(dx*Math.cos(a)-dz*Math.sin(a))<.47)radius=Math.min(radius,Math.max(1.55,k-.48))}
  if(!photograph&&!drag)pitch*=Math.exp(-dt*2)
  C.position.set(pos.x-radius*Math.cos(pitch)*Math.sin(a)+shakeX,auto?1.1+1.05*u:Math.max(.24,1.23+radius*.116+body.position.y*.47+Math.sin(pitch)*radius-tigerLandDip+shakeY),pos.z-radius*Math.cos(pitch)*Math.cos(a));C.lookAt(pos.clone().addScaledVector(f,photograph?0:auto?.23:.52).add(new V(0,.81+body.position.y*.46,0)))}
@@ -1619,7 +1941,22 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  eleMix?.update(dt);fieldActivity(now*.001)
  water.material.uniforms.clock.value=live?time:now*.001;let t0=(live?time*.2:now*.0002)
  dust.rotation.y=t0*.07;dust.position.y=Math.sin(t0)*.35
- if(duel)split();else drawWorld()
+ if(duel){
+  split()
+  // Shader compilation on the first park frame is outside the match clock.
+  if(!clockArmed){
+   clockArmed=true
+   last=Math.max(now,performance.now())
+   // Also expire when the browser suspends animation frames in the background.
+   deadlineHandle=setTimeout(expireMatch,180000)
+  }
+ }
+ else if(!live){
+  const background=S.background,mask=C.layers.mask,shadows=R.shadowMap.enabled
+  C.layers.set(2);S.background=portraitBackdrop;R.shadowMap.enabled=false
+  R.render(S,C)
+  C.layers.mask=mask;S.background=background;R.shadowMap.enabled=shadows
+ }else drawWorld()
 }
 let staff=[],crewArms=[],stridePhase=0,pace=0,dashEnd=-10
 function joint(root,name,x,y,z,items){
@@ -1628,6 +1965,7 @@ function joint(root,name,x,y,z,items){
  return j
 }
 function fieldActivity(t){
+ for(const head of staff)head.parent.visible=!duel||pos.z>-14
  for(let [arm,side] of crewArms){
  const near=Math.hypot(pos.x-side*4,pos.z-21)<9
  const lift=near?.87:.48+.46*Math.sin(t*.94+side)
@@ -1694,6 +2032,8 @@ for(let side of [-1,1]){
  }
  rounded(man,black,0,1.22,.235,.255,.158,.022).rotation.x=-.55
  rounded(man,0x31372b,-.181,.988,0,.095,.14,.122)
+ decorateOfficer(man,head,side)
+ combineParts(man)
 }
 placard(S,'VANDALUR   •   RESCUE CENTRE',0,3.68,22.812,4.52,.8,'#234330','#f0e1bb',pi)
 for(let side of [-1,1]){
@@ -1708,7 +2048,7 @@ let dustGeo=new T.BufferGeometry(),points3=[]
 for(let j=0;j<4800;j++)points3.push(rand()*78-39,rand()*6,rand()*78-39)
 dustGeo.setAttribute('position',new T.Float32BufferAttribute(points3,3))
 let dust=new T.Points(dustGeo,new T.PointsMaterial({color:0xffdf9a,size:.018,transparent:true,opacity:.55,depthWrite:false}));S.add(dust)
-// One depth-aware finishing pass (supports both full-screen and split-screen cleanly).
+// One depth-aware finishing pass (supports both single and split-screen cleanly).
 const postScene=new T.Scene(),postCam=new T.OrthographicCamera(-1,1,1,-1,0,1)
 let targetFrame=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),samples:2,type:T.HalfFloatType})
 let splitTarget=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),samples:0,type:T.HalfFloatType})
@@ -1734,101 +2074,116 @@ let fx=new T.ShaderMaterial({depthTest:false,depthWrite:false,
  float a=depth-depthAt(uvp+shift),b=depth-depthAt(uvp-shift);
  vec2 w=vec2(a,b);
  vec2 margin=vec2(.006+.003*depth);
- vec2 shade=smoothstep(margin,margin+.07,w)*(1.-smoothstep(vec2(.17),vec2(.56),w));
+ vec2 shade=smoothstep(margin,margin+.07,w)*(1.-smoothstep(vec2(.14),vec2(.48),w));
  occ+=max(0.,shade.x+shade.y-.42);
  rot=mat2(-.7374,.6755,-.6755,-.7374)*rot;
  }
- color*=1.-.068*occ*(1.-smoothstep(14.,34.,depth));
+ color*=1.-.06*occ*(1.-smoothstep(14.,34.,depth));
  }
- // Subtle highlight bloom lift
  vec3 hi=max(vec3(0.),color-vec3(.92));
  vec3 blur=(max(vec3(0.),texture2D(source,uvp+pixel*vec2(3.,0.)).rgb-vec3(.92))+max(vec3(0.),texture2D(source,uvp-pixel*vec2(3.,0.)).rgb-vec3(.92))+max(vec3(0.),texture2D(source,uvp+pixel*vec2(0.,3.)).rgb-vec3(.92))+max(vec3(0.),texture2D(source,uvp-pixel*vec2(0.,3.)).rgb-vec3(.92)))*.25;
- color+=(hi*.18+blur*.22);
- // Crisp split-tone contrast + ACES filmic look
+ color+=(hi*.16+blur*.2);
  float lum=dot(color,vec3(.2126,.7152,.0722));
- color=mix(vec3(lum),color,1.12);
- color*=mix(vec3(.93,.985,1.035),vec3(1.06,1.015,.96),smoothstep(.05,.55,lum));
+ color=mix(vec3(lum),color,1.11);
+ color*=mix(vec3(.93,.988,1.035),vec3(1.06,1.015,.965),smoothstep(.05,.55,lum));
  color=aces(max(color,vec3(0.))*1.04);
- // Subtle per-viewport edge vignette
  vec2 vuv=splitMode>.5?vec2(fract(uvp.x*2.),uvp.y):uvp;
- float vig=smoothstep(.92,.36,length((vuv-.5)*vec2(1.05,1.15)));
- color*=mix(.84,1.,vig);
+ float vig=smoothstep(.94,.36,length((vuv-.5)*vec2(1.04,1.14)));
+ color*=mix(.85,1.,vig);
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
  }`})
 mesh(new T.PlaneGeometry(2,2),fx,0,0,0,postScene)
 let viewportSize=new T.Vector2()
-function drawWorld(){
- if(+$('quality').value<1){R.render(S,C);return}
- R.getDrawingBufferSize(viewportSize)
- if(targetFrame.width!==viewportSize.x||targetFrame.height!==viewportSize.y)targetFrame.setSize(viewportSize.x,viewportSize.y)
- fx.uniforms.source.value=targetFrame.texture;fx.uniforms.depthMap.value=targetFrame.depthTexture
- fx.uniforms.pixel.value.set(1/viewportSize.x,1/viewportSize.y)
- fx.uniforms.limits.value.set(C.near,C.far);fx.uniforms.radius.value=viewportSize.y*.115;fx.uniforms.splitMode.value=0
- R.setRenderTarget(targetFrame);R.render(S,C);R.setRenderTarget(null);R.render(postScene,postCam)
-}
-// Reusable VFX pools: glowing dart tracers, impact bursts, and dust/splash puffs.
-const vfxPuffs=[],vfxTracers=[]
-const puffGeo=new T.IcosahedronGeometry(.09,1)
-for(let i=0;i<64;i++){
- let mat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false})
- let m=mesh(puffGeo,mat);m.visible=false
- vfxPuffs.push({m,vel:new V(),life:0,max:1,grow:1,grav:0,drag:0})
+// VFX pools + Free Fire movement/aim state
+let tigerShake=0,tigerTurnLean=0,tigerLandDip=0,wasTigerAir=false,puffClock=0,bobPhase=0,bloom=0,aimTarget='none'
+let rangerVel=new V(),rangerVy=0,rangerAir=false,landDip=0,rangerCrouch=0
+const headProbe=new V(),bodyProbe=new V(),camDir=new V(),toTarget=new V()
+const vfxPuffs=[],vfxTracers=[],puffGeo=new T.IcosahedronGeometry(.09,1),dartGeo=new T.CylinderGeometry(.012,.012,1,6)
+dartGeo.rotateX(pi/2)
+for(let i=0;i<56;i++){
+ let m=mesh(puffGeo,new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false}))
+ m.visible=false;vfxPuffs.push({m,vel:new V(),life:0,max:1,grow:1,grav:0,drag:0})
 }
 let puffCursor=0
-function spawnPuff(x,y,z,vx,vy,vz,col,scale=.5,max=.45,grow=2.2,grav=0,drag=2.5){
+function spawnPuff(x,y,z,vx,vy,vz,col,scale=.5,max=.42,grow=2.2,grav=0,drag=2.5){
  let p=vfxPuffs[puffCursor++%vfxPuffs.length]
  p.m.visible=true;p.m.position.set(x,y,z);p.m.scale.setScalar(scale)
- p.m.material.color.setHex(col);p.m.material.opacity=.92
+ p.m.material.color.setHex(col);p.m.material.opacity=.9
  p.vel.set(vx,vy,vz);p.life=max;p.max=max;p.grow=grow;p.grav=grav;p.drag=drag
 }
 function spawnBurst(pt,kind){
- const n=kind==='head'?16:kind==='body'?11:kind==='water'?12:7
+ const n=kind==='head'?15:kind==='body'?10:kind==='water'?10:6
  for(let i=0;i<n;i++){
-  let a=Math.random()*pi*2,spd=(kind==='head'?2.6:1.7)+Math.random()*2.5
-  let vy=(kind==='water'?2.8:kind==='head'?1.6:.8)+Math.random()*2.2
+  let a=Math.random()*pi*2,spd=(kind==='head'?2.5:1.6)+Math.random()*2.3
+  let vy=(kind==='water'?2.6:1)+Math.random()*2
   let col=kind==='head'?(i%2?0xffd54a:0xff3b28):kind==='body'?(i%2?0xffa43b:0x66ffe0):kind==='water'?0xcff8ff:0xc9b48a
-  spawnPuff(pt.x,pt.y,pt.z,Math.cos(a)*spd,vy,Math.sin(a)*spd,col,kind==='head'?.65:.45,kind==='head'?.5:.38,kind==='water'?1.8:2.6,kind==='water'?8:3.5,3)
+  spawnPuff(pt.x,pt.y,pt.z,Math.cos(a)*spd,vy,Math.sin(a)*spd,col,kind==='head'?.6:.44,.42,2.4,kind==='water'?8:3.5,3)
  }
 }
-const dartGeo=new T.CylinderGeometry(.012,.012,1,6);dartGeo.rotateX(pi/2)
 function spawnTracer(from,to,col=0x78ffe0){
- let mat=new T.MeshBasicMaterial({color:col,transparent:true,opacity:.95,depthWrite:false})
- let m=mesh(dartGeo,mat)
- let dir=to.clone().sub(from),len=dir.length();if(len<.05)len=.05
- m.position.copy(from).lerp(to,.5);m.lookAt(to)
- m.scale.set(1.2,1.2,Math.min(len,4.2))
- vfxTracers.push({m,from:from.clone(),to:to.clone(),dir:dir.normalize(),len,t:0,dur:Math.max(.08,Math.min(.22,len/120))})
+ let m=mesh(dartGeo,new T.MeshBasicMaterial({color:col,transparent:true,opacity:.95,depthWrite:false}))
+ let len=Math.max(.05,from.distanceTo(to))
+ m.position.copy(from).lerp(to,.5);m.lookAt(to);m.scale.set(1.2,1.2,Math.min(len,4))
+ vfxTracers.push({m,from:from.clone(),to:to.clone(),t:0,dur:Math.max(.09,Math.min(.22,len/110))})
 }
 function tickVfx(dt){
  for(let i=vfxTracers.length-1;i>=0;i--){
-  let tr=vfxTracers[i];tr.t+=dt
-  let f=tr.t/tr.dur
+  let tr=vfxTracers[i];tr.t+=dt;let f=tr.t/tr.dur
   if(f>=1){S.remove(tr.m);tr.m.material.dispose();vfxTracers.splice(i,1);continue}
-  let head=Math.min(1,f*1.35),tail=Math.max(0,head-.38)
-  let p0=tr.from.clone().lerp(tr.to,tail),p1=tr.from.clone().lerp(tr.to,head)
+  let hd=Math.min(1,f*1.35),tl=Math.max(0,hd-.38)
+  let p0=tr.from.clone().lerp(tr.to,tl),p1=tr.from.clone().lerp(tr.to,hd)
   tr.m.position.copy(p0).lerp(p1,.5);tr.m.lookAt(p1)
   tr.m.scale.set(1-f*.5,1-f*.5,Math.max(.25,p0.distanceTo(p1)))
   tr.m.material.opacity=(1-f)*1.05
  }
  for(let p of vfxPuffs){
-  if(p.life<=0)continue
-  p.life-=dt
+  if(p.life<=0)continue;p.life-=dt
   if(p.life<=0){p.m.visible=false;continue}
-  let k=p.life/p.max
-  p.vel.y-=p.grav*dt
-  p.vel.multiplyScalar(Math.exp(-p.drag*dt))
-  p.m.position.addScaledVector(p.vel,dt)
-  p.m.scale.multiplyScalar(1+p.grow*dt)
-  p.m.material.opacity=k*.86
+  p.vel.y-=p.grav*dt;p.vel.multiplyScalar(Math.exp(-p.drag*dt))
+  p.m.position.addScaledVector(p.vel,dt);p.m.scale.multiplyScalar(1+p.grow*dt)
+  p.m.material.opacity=(p.life/p.max)*.85
  }
 }
+function sfxShot(){
+ if(!ac||muted||paused)return
+ const t=ac.currentTime,n=Math.ceil(ac.sampleRate*.2),b=ac.createBuffer(1,n,ac.sampleRate),v=b.getChannelData(0)
+ for(let i=0;i<n;i++){let u=i/ac.sampleRate;v[i]=(Math.random()*2-1)*Math.exp(-u*26)*(1-Math.exp(-u*900))}
+ let s=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain()
+ s.buffer=b;bp.type='bandpass';bp.frequency.setValueAtTime(1800,t);bp.frequency.exponentialRampToValueAtTime(420,t+.16);bp.Q.value=1.2
+ g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.19)
+ s.connect(bp);bp.connect(g);g.connect(ac.destination);s.start(t)
+ let o=ac.createOscillator(),og=ac.createGain()
+ o.type='triangle';o.frequency.setValueAtTime(175,t);o.frequency.exponentialRampToValueAtTime(48,t+.12)
+ og.gain.setValueAtTime(.24,t);og.gain.exponentialRampToValueAtTime(.001,t+.14)
+ o.connect(og);og.connect(ac.destination);o.start(t);o.stop(t+.15)
+}
+function checkAimLock(){
+ const el=$('aim');if(!el||!duel||!body||resolved||paused){aimTarget='none';return}
+ const hb=body.getObjectByName('Bip01_Head')
+ if(hb)hb.getWorldPosition(headProbe)
+ bodyProbe.set(pos.x,.72,pos.z)
+ rangerCam.getWorldDirection(camDir)
+ const hitSphere=(c,r)=>{toTarget.copy(c).sub(rangerCam.position);const d=toTarget.length();if(d>34||d<.5)return false;const pr=toTarget.dot(camDir);return pr>0&&toTarget.lengthSq()-pr*pr<=r*r}
+ aimTarget=(hb&&hitSphere(headProbe,.36))?'head':hitSphere(bodyProbe,.68)?'body':'none'
+ el.classList.toggle('on-head',aimTarget==='head')
+ el.classList.toggle('on-target',aimTarget==='body')
+ el.classList.toggle('precise',fineAim)
+}
+function drawWorld(){
+ if(touring||inspecting)return gradeFrame(inspecting?'portrait':'park',sun,sky,fillLight,drawSingle)
+ drawSingle()
+}
+function drawSingle(){
+ drawFrame({R,S,C,viewportSize,targetFrame,fx,postScene,postCam},+$('quality').value)
+}
+
 let concealed=false,coverTime=0,locksBroken=0,runPower=100,charging=false,exhausted=false,readyAt=0
 function coverTick(under,dt){
  const before=concealed
  coverTime=under?Math.min(.6,coverTime+dt):0
  concealed=coverTime>=.59999
- if(concealed&&!before&&time<flightAt-20){
+ if(concealed&&!before&&observing){
  locksBroken++;say('Signal lost · search for tracks');signalEnd=time+1.2
  }
 }
@@ -1838,11 +2193,244 @@ function searchPrints(){
  if(!best){say('No recent tracks nearby');return}
  ping.copy(best.position);tagUntil=time+3;say('Print found · '+Math.ceil(time-best.userData.at)+'s old')
 }
-let duel=false,resolved='',finishAt=0,hp=100,shots=0,hits=0,headshots=0,reloadAt=0,scope=false,pan=.225,tilt=-.075,dragLook=false,scannerAt=0,flightAt=0,tagUntil=0,signal='',signalEnd=0
-const rangerCam=new T.PerspectiveCamera(65,1,.04,240),ranger=new V(0,0,5),ping=new V(),castDart=new T.Raycaster(),weapon=new T.Group()
-let officer,bootShadow
+let duel=false,resolved='',finishAt=0,scope=false,pan=0,tilt=-.075,dragLook=false,scannerAt=0,flightAt=0,tagUntil=0,signal='',signalEnd=0
+const rangerCam=new T.PerspectiveCamera(65,1,.04,240),ranger=new V(0,0,5),ping=new V()
+let officer,bootShadow,leadRig,turns
+let viewKit,lift=0,lateral=0,dartAt=-100,lean=0
+function recoil(){
+ const age=time-dartAt
+ return age<.48?Math.sin(Math.min(1,age/.08)*pi/2)*Math.exp(-9*Math.max(0,age-.08)):0
+}
+let stress=25, hearts=3, boltUntil=0, still=0, interventionUsed=false
+let humanTiger=false, guiding=false, disturbance=0
+const careRange=8
+// Act boundaries use the match clock, independent of frame rate and pauses.
+let act=0,trafficGain
+const actTitles=['Find T37 · morning mist','Guide him home','Hunger · watch the west road','Dawn traffic · bolt at 85']
+function boltLimit(){return act===4?85:100}
+function tigerPace(){return act===1?.78:act>=3?1.22:1}
+function trafficAt(x){
+ return act===4?Math.max(0,1-Math.abs(x+34)/15)*(23+6*Math.sin(time*1.8)):0
+}
+function trafficAudio(){
+ if(!ac)return
+ if(!trafficGain){
+  const buf=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate),data=buf.getChannelData(0)
+  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+  const stream=ac.createBufferSource(),filter=ac.createBiquadFilter()
+  stream.buffer=buf;stream.loop=true;filter.type='lowpass';filter.frequency.value=320
+  trafficGain=ac.createGain();trafficGain.gain.value=0
+  stream.connect(filter);filter.connect(trafficGain);trafficGain.connect(ac.destination);stream.start()
+ }
+ trafficGain.gain.setTargetAtTime(.04+trafficAt(pos.x)*.009,ac.currentTime,.15)
+}
+function paceMatch(){
+ const next=time<30?1:time<120?2:time<150?3:4
+ if(next!==act){
+  act=next;mapNext=0
+  hudText('actLabel',act+' / 4   '+actTitles[act-1])
+ if(act===3)say(humanTiger?'Hunger · watch the road':'Vet ready · guide T37 away from town',4)
+ if(act===4)say('Final 30s · traffic rising · bolts at 85',5)
+  $('remain').classList.toggle('lastAct',act===4)
+  if(act>1)cue(330+act*60)
+ }
+ if(act===4)trafficAudio()
+}
+function matchLight(base){
+ const smooth=T.MathUtils.smoothstep
+ const initial=T.MathUtils.lerp(.48,base,smooth(time,20,35))
+ const predawn=T.MathUtils.lerp(initial,.7,smooth(time,105,145))
+ return T.MathUtils.lerp(predawn,.08,smooth(time,150,175))
+}
+const skills={road:0,edge:0,quiet:0,releases:0,underPressure:false}
+function rating(success,bolts,road){
+ return [success,success&&bolts===0,success&&road<=5+1e-9]
+}
+function skillTick(dt,stride){
+ if(observing&&Math.hypot(pos.x-hover.x,pos.z-hover.z)>=rotorRadius)skills.edge+=dt
+ if((walkHeld||keys.KeyB)&&disturbance<=7&&!charging)skills.quiet+=stride
+ if(time<boltUntil)return
+ if(stress>=50)skills.underPressure=true
+ if(skills.underPressure&&stress<40&&disturbance<=7){
+  skills.releases++;skills.underPressure=false
+ }
+}
+function pressure(amount){
+ if(resolved||time<boltUntil)return
+ stress=T.MathUtils.clamp(stress+amount,0,100)
+ if(stress<boltLimit())return
+ skills.underPressure=false;stress=60;hearts--;boltUntil=time+2;still=0
+ resting=false;voice=jump=dashEnd=-10
+ if(!hearts)finishMatch('Welfare failure')
+ else say('T37 bolted · give him space',2)
+}
+// All distances are horizontal metres. Strength is stress per second at source.
+// One crew can quiet one noise source at a time. Both use the same
+// attenuation curve as the map, the stress model and the guide check.
+let expedition=false,transfer=-1,arrival=0
+const shortStations=[{name:'Trail',x:0,z:20},{name:'Gate',x:0,z:26.8}]
+let stations=shortStations
+const stationButton=p=>$(p.name.toLowerCase()+'Crew')
+let crew=-1
+function routeNoise(){
+ if(humanTiger)return -1
+ return stations.findIndex((p,i)=>crew!==i&&Math.hypot(pos.x-p.x,pos.z-p.z)<(expedition?2.05:2.64))
+}
+function dispatchCrew(i){
+ if(!duel||humanTiger||paused||resolved)return
+ if(!stations[i]||i===crew||transfer!==-1)return
+ if(expedition){
+  // Time to relocate is proportional to the distance between posts.
+  const p=stations[i],from=stations[crew]||ranger
+  transfer=i;arrival=time+1.6+Math.hypot(p.x-from.x,p.z-from.z)*.14
+  crew=-1;mapNext=0;$('calm').hidden=true
+  cue(420);return
+ }
+ crew=i;mapNext=0
+ $('calm').hidden=true
+ say(stations[i].name+' quiet · crew in position')
+ cue(510)
+}
+let postLights=[]
+const {noise,emit,noiseAt}=createNoiseField(trafficAt)
+const hover=new V(),alarm=new V(),barrier=new T.Group()
+const revealRadius=18, rotorRadius=7
+let alarmEnd=-20,barrierEnd=-20,mapNext=0,observing=false
+S.add(barrier);barrier.visible=false
+for(let x of [-.87,.87]){
+ rounded(barrier,0x303d37,x,.47,0,.095,.94,.09)
+ rounded(barrier,0x26332b,x,.06,0,.29,.12,.5)
+}
+for(let i=-4;i<=4;i++)rounded(barrier,i%2?0xffffff:0xff9440,i*.24,.78,0,.24,.25,.095)
+function barrierNear(x,z,r){
+ if(!barrier.visible)return false
+ const dx=x-barrier.position.x,dz=z-barrier.position.z
+ const c=Math.cos(barrier.rotation.y),s=Math.sin(barrier.rotation.y)
+ return Math.abs(dx*c-dz*s)<1.08+r&&Math.abs(dx*s+dz*c)<.14+r
+}
+function deploy(){
+ if(time<barrierEnd+4){say('Barricade cooling down');return}
+ const x=ranger.x+3*Math.sin(pan),z=ranger.z+3*Math.cos(pan)
+ if(Math.max(Math.abs(x),Math.abs(z))>31||Math.hypot(x+14,z+10)<6.4||
+    Math.hypot(x-pos.x,z-pos.z)<3.3||blocked(x,z,1.2)){
+  say('Need open ground 3 m ahead');return
+ }
+ barrier.position.set(x,0,z);barrier.rotation.y=pan;barrier.visible=true
+ barrierEnd=time+12;cue(195);cue(145,.14);say('Barricade · 12s')
+}
+
+function welfare(dt,stride,flying){
+ for(const [i,lamp] of postLights.entries()){
+  lamp.color.setHex(i===crew?0x64ffd2:i===transfer?0xffeba4:0xff8439)
+  lamp.color.multiplyScalar(i===crew?1:.74+.26*Math.sin(time*(i===transfer?13:4)))
+ }
+ if(transfer>=0&&time>=arrival){
+  crew=transfer;transfer=-1;mapNext=0
+  say(stations[crew].name+' quiet · move ahead',1.3);cue(610)
+ }
+ noise.length=0
+ // The 40-unit source falls to the recovery rate of 7 at 2.64 m.
+ if(!humanTiger)stations.forEach((p,i)=>{if(i!==crew)emit(p,3.2,40)})
+ if(stride>.0001)emit(ranger,charging?18:(walkHeld||keys.KeyB)?6:14,charging?52:(walkHeld||keys.KeyB)?4:19)
+ if(expedition&&stride>.0001&&(!backStep||!walkHeld))emit(ranger,8,28)
+ if(Math.abs(speed)>5)emit(pos,8,19)
+ if(flying)emit(hover,rotorRadius,32)
+ if(time<alarmEnd)emit(alarm,22,56)
+ if(time>=barrierEnd)barrier.visible=false
+ if(time<barrierEnd-10)emit(barrier.position,10,30)
+ disturbance=noiseAt(pos.x,pos.z)
+ pressure(dt*(disturbance-7))
+ if(!resolved)skillTick(dt,stride)
+ drawCalm(flying)
+}
+const field=canvas(96),pixels=field.createImageData(96,96)
+function drawCalm(flying){
+ if($('calm').hidden||time<mapNext)return
+ mapNext=time+.1
+ const c=$('heat').getContext('2d')
+ c.drawImage(mapBase.canvas,0,0,300,300)
+ for(let j=0;j<96;j++)for(let i=0;i<96;i++){
+  const value=noiseAt((i-47.5)*75/96,(j-47.5)*75/96)
+  const k=4*(j*96+i),d=pixels.data
+  d[k]=value>7?255:48;d[k+1]=value>7?Math.max(59,212-4*value):184
+  d[k+2]=value>7?47:146;d[k+3]=value>7?195:65
+ }
+ field.putImageData(pixels,0,0);c.drawImage(field.canvas,0,0,300,300)
+ const mark=(p,color,label,r=4)=>{
+  const x=150+p.x*4,y=150+p.z*4
+  c.beginPath();c.arc(x,y,r,0,pi*2);c.fillStyle=color;c.strokeStyle='#10231a';c.lineWidth=2;c.fill();c.stroke()
+  c.font='bold 11px Arial';c.strokeText(label,x+6,y-5);c.fillText(label,x+6,y-5)
+ }
+ c.fillStyle='#ff795a';c.fillRect(21,14,2,272)
+ mark({x:0,z:29},'#a6ffbe','Home')
+ if(expedition){
+  c.strokeStyle='#ffe3a1';c.lineWidth=1.6;c.beginPath()
+  for(let d=0;d<=roadbook;d++){
+   const r=routePoint(d);c.lineTo(150+r.x*4,150+r.z*4)
+  }
+  c.stroke()
+ }
+ if(!humanTiger)stations.forEach((p,i)=>{
+  const y=150+p.z*4
+  c.fillStyle=i===crew?'#96ffc8':'#ffb373'
+  c.textAlign='right';c.font='bold 12px Arial'
+  c.fillText(p.name,150+p.x*4-16,y+4);c.textAlign='left'
+  const button=stationButton(p)
+  button.disabled=transfer>=0||i===crew
+  if(expedition){
+   const x=150+p.x*4
+   c.beginPath();c.arc(x,y,9,0,2*pi)
+   c.strokeStyle=i===crew?'#86f8bd':i===transfer?'#fff':'#ffb050';c.lineWidth=2;c.stroke()
+  }
+  button.setAttribute('aria-pressed',String(i===crew))
+  button.classList.toggle('pulse',routeNoise()===i)
+ })
+ if(flying){
+  for(const r of [revealRadius,rotorRadius]){
+   c.beginPath();c.arc(150+hover.x*4,150+hover.z*4,r*4,0,pi*2)
+   c.strokeStyle=r===revealRadius?'#98dcff':'#ffb15d';c.lineWidth=1.5;c.stroke()
+  }
+  mark(hover,'#a3deff','U')
+ }
+ if(barrier.visible)mark(barrier.position,'#fff','Gate')
+ if(time<alarmEnd)mark(alarm,'#ffb866','Siren')
+ mark(ranger,'#fff','Lead')
+ if(!humanTiger||observing)mark(pos,'#ffcf61','T37')
+ else if(time<tagUntil)mark(ping,'#ffcf61','Last')
+ hudText('trend',transfer>=0?'Crew moving to '+stations[transfer].name:trafficAt(pos.x)>7?'Road noise · move east':disturbance>7?'Stress rising':'Quiet · recovering')
+}
+function eligibility(){
+ if(!humanTiger&&time<120)return 'Vet arrives in '+Math.ceil(120-time)+'s'
+ if(interventionUsed)return 'Intervention used'
+ if(time<boltUntil||stress>=50)return 'Wait for stress below 50'
+ if(still+1e-9<1)return 'Wait for 1s stillness'
+ const dist=pos.distanceTo(ranger)
+ if(dist>careRange)return 'Outside 8 m'
+ if(charging||time<readyAt)return 'Stop sprinting'
+ for(let i=.1;i<dist;i+=.1){
+  let f=i/dist
+  if(blocked(ranger.x+(pos.x-ranger.x)*f,ranger.z+(pos.z-ranger.z)*f,.035))return 'View obstructed'
+ }
+ return ''
+}
+function intervene(){
+ if(!duel||resolved||paused||idx<0||interventionUsed||time>=180||time<boltUntil)return
+ const reason=eligibility()
+ if(!humanTiger&&time<120){say(reason);return}
+ dartAt=time;bloom=.045;sfxShot()
+ const from=rangerCam.position.clone().add(new V(0,-.12,0))
+ const to=new V(pos.x,reason?.4:1.0,pos.z)
+ spawnTracer(from,to,reason?0x78ffe0:0xffc15e)
+ spawnBurst(to,reason?'dirt':'head')
+ tigerShake=.7;const fl=$('tigerFlash');if(fl)fl.animate([{opacity:.68},{opacity:0}],380)
+ interventionUsed=true
+ if(reason){say('Spooked · +35 stress · '+reason,3);pressure(35)}
+ else finishMatch('Sedated safely')
+}
+
+
 function say(s,d=1.6){signal=s;signalEnd=time+d}
-let aimScale=1,frameAverage=17,lastTune=0,limit=1,ratio=1,unlockWanted=false
+let aimScale=1,frameAverage=17,lastTune=0,limit=1,ratio=1,unlockWanted=true
 const locked=()=>document.pointerLockElement===$('view')
 function capture(){
  if(!duel||paused||resolved||locked())return
@@ -1857,16 +2445,12 @@ function tuneAim(v){
 }
 $('sensitivity').oninput=e=>tuneAim(+e.target.value)
 try{tuneAim(+localStorage.getItem('t37-look')||1)}catch{}
-function placeSight(e){
- const a=$('aim'),free=e&&e.clientX>=innerWidth/2
- a.style.left=free?e.clientX+'px':'75%'
- a.style.top=free?e.clientY+'px':'50%'
-}
+
 document.addEventListener('pointerlockchange',()=>{
- placeSight()
+
  if(!duel)return
  dragLook=false
- $('aimHelp').textContent=locked()?'Mouse aim · Right scope · Left fire · Hold H for precision':'Click target · Right-drag turn · Wheel zoom · M lock'
+ $('aimHelp').textContent=locked()?'Mouse look · Right zoom · M release':'Right-drag look · Wheel zoom · M lock'
 })
 let fineAim=false
 // Rescue posts stand against the enclosure wall, leaving the gate lane clear.
@@ -1894,9 +2478,10 @@ for(let side of [-1,1]){
  rounded(base,black,-.41,1.08,0,.58,.34,.053).rotation.x=.18
  rounded(base,0x6cbfb5,-.41,1.08,-.029,.53,.29,.01).rotation.x=.18
  rounded(base,black,-.41,.928,-.15,.58,.03,.33)
+ combineParts(base)
  placard(base,side>0?'FIELD VET':'RADIO POST',0,2.22,-.72,1.96,.34,side>0?'#80402c':'#194139','#fff3cb',pi)
 }
-for(let [x,z,label] of [[-11,7,'WATER HOLE'],[12,-12,'EAST TRAIL'],[-18,-12,'BAMBOO GROVE']]){
+for(let [x,z,label] of [[-11,4.4,'WATER HOLE'],[12,-12,'EAST TRAIL'],[-18,-12,'BAMBOO GROVE']]){
  if(blocked(x,z,1.2))continue
  solid(x,z,.87,.125)
  for(let k of [-1,1])beam(S,0x654934,[x+k*.65,0,z],[x+k*.65,1.42,z],.066)
@@ -1906,113 +2491,32 @@ for(let [x,z,label] of [[-11,7,'WATER HOLE'],[12,-12,'EAST TRAIL'],[-18,-12,'BAM
 }
 function precision(active){
  fineAim=active
- $('aim').classList.toggle('precise',active)
+
 }
 window.addEventListener('keydown',e=>{if(duel&&!paused&&e.code==='KeyH')precision(true)})
 window.addEventListener('keyup',e=>{if(e.code==='KeyH')precision(false)})
 let scopeGain=1
 $('zoomGain').oninput=e=>{scopeGain=+e.target.value;$('zoomValue').textContent=scopeGain.toFixed(1)+'×'}
-let bloom=0,recoilPitch=0,recoilYaw=0,weaponKick=0,weaponRoll=0,aimTarget='none',muzzleTime=0,reloadWasActive=false
-let rangerVel=new V(),rangerVy=0,rangerAir=false,rangerCrouch=0,landDip=0,tigerShake=0,tigerSlowUntil=-10,tigerFlashUntil=-10,tigerJumpBuf=-10,tigerTurnLean=0,tigerLandDip=0,wasTigerAir=false,tigerFov=58,puffClock=0
-let boltHandle,vialMat,muzzleTip,muzzleFlash,muzzleLight,bobPhase=0,prevTigerPos=new V()
-function getSpread(){
- const spd=Math.hypot(rangerVel.x,rangerVel.z)
- let base=rangerAir?.064:charging?.048:spd>.35?(keys.KeyB?(scope?.0022:.007):(scope?.0085:.022)):(scope?.0006:keys.KeyB?.0012:.0038)
- if(fineAim)base*=.52
- if(keys.KeyB&&!rangerAir)base*=.62
- return base+bloom
-}
-function getStanceLabel(){
- if(rangerAir)return ['AIRBORNE','loose']
- if(charging)return ['SPRINT','loose']
- const spd=Math.hypot(rangerVel.x,rangerVel.z)
- if(keys.KeyB&&spd<.35)return [scope?'CROUCH · LASER':'CROUCH · STEADY','tight']
- if(spd<.35)return [scope?'SCOPED · LASER':fineAim?'HOLD · STEADY':'STEADY','tight']
- if(keys.KeyB)return ['STEALTH WALK','']
- return [scope?'STRAFE ADS':'MOVING','loose']
-}
-function buildRifle(){
- const gunMat=new T.MeshStandardMaterial({color:0x2b3634,metalness:.74,roughness:.30})
- const tanMat=new T.MeshStandardMaterial({color:0x786847,metalness:.14,roughness:.62})
- const steelMat=new T.MeshStandardMaterial({color:0xa3b0ad,metalness:.88,roughness:.22})
- const rubberMat=new T.MeshStandardMaterial({color:0x171c1b,metalness:.06,roughness:.85})
- const opticGlass=new T.MeshStandardMaterial({color:0x2ee6b8,emissive:0x18a382,emissiveIntensity:.75,metalness:.2,roughness:.08,transparent:true,opacity:.86})
- vialMat=new T.MeshStandardMaterial({color:0x5cffdd,emissive:0x22d9b4,emissiveIntensity:.85,roughness:.16,metalness:.12})
- // Upper/lower machined receiver
- rounded(weapon,gunMat,0,0,-.02,.082,.092,.36,.014)
- rounded(weapon,tanMat,0,-.028,.16,.076,.086,.26,.016) // buttstock / chassis
- rounded(weapon,rubberMat,0,-.03,.30,.078,.098,.032,.01) // recoil pad
- rounded(weapon,tanMat,0,.024,.18,.056,.038,.14,.012) // cheek rest
- // Pistol grip & angled foregrip
- rounded(weapon,rubberMat,0,-.092,.095,.046,.11,.056,.01).rotation.x=.32
- rounded(weapon,rubberMat,0,-.075,-.23,.038,.09,.044,.01).rotation.x=-.22
- // Vented handguard shroud
- rounded(weapon,tanMat,0,-.006,-.29,.068,.066,.27,.012)
- for(let i=0;i<4;i++)rounded(weapon,gunMat,0,.008,-.20-i*.055,.074,.018,.026,.004)
- // Top Picatinny rail + notches
- rounded(weapon,gunMat,0,.049,-.11,.034,.016,.44,.004)
- for(let i=0;i<10;i++)rounded(weapon,steelMat,0,.059,.08-i*.042,.038,.006,.018,.002)
- // Heavy fluted barrel & orange rescue muzzle suppressor
- beam(weapon,steelMat,[0,.002,-.39],[0,.002,-.74],.019,.017)
- beam(weapon,gunMat,[0,.002,-.56],[0,.002,-.72],.028,.026)
- beam(weapon,0xff9a2e,[0,.002,-.66],[0,.002,-.70],.031,.031)
- beam(weapon,steelMat,[0,.002,-.72],[0,.002,-.755],.024,.021)
- // Side-mounted tranquilizer pressure vial
- beam(weapon,vialMat,[-.049,-.002,-.15],[-.049,-.002,-.31],.016,.016)
- for(let z of [-.15,-.31])beam(weapon,steelMat,[-.049,-.002,z+.012],[-.049,-.002,z-.012],.019,.019)
- // Tactical ACOG / holographic marksman scope
- rounded(weapon,gunMat,0,.091,-.03,.058,.058,.23,.014)
- beam(weapon,gunMat,[0,.091,-.11],[0,.091,-.17],.036,.033)
- beam(weapon,rubberMat,[0,.091,.065],[0,.091,.105],.031,.033)
- shape(weapon,cylinder,opticGlass,0,.091,.095,.024,.006,.024).rotation.x=pi/2
- rounded(weapon,steelMat,0,.124,-.03,.026,.018,.026,.006) // elevation turret
- rounded(weapon,steelMat,.034,.091,-.03,.018,.024,.024,.006) // windage turret
- // Animated bolt handle
- boltHandle=new T.Group();weapon.add(boltHandle);boltHandle.position.set(.046,.012,.04)
- beam(boltHandle,steelMat,[0,0,0],[.038,-.008,0],.008,.006)
- shape(boltHandle,sphere,rubberMat,.042,-.01,0,.014,.014,.014)
- // Muzzle flash cone + light
- muzzleTip=new T.Object3D();muzzleTip.position.set(0,.002,-.77);weapon.add(muzzleTip)
- muzzleFlash=mesh(new T.ConeGeometry(.095,.28,8),new T.MeshBasicMaterial({color:0xa8fff0,transparent:true,opacity:0,depthWrite:false}),0,.002,-.89,weapon)
- muzzleFlash.rotation.x=-pi/2;muzzleFlash.visible=false
- muzzleLight=new T.PointLight(0x88ffe8,0,6,2);muzzleLight.position.set(0,.02,-.84);weapon.add(muzzleLight)
- weapon.rotation.set(.04,.08,0);weapon.position.set(.18,-.18,-.38)
-}
-const headProbe=new V(),bodyProbe=new V(),camDir=new V(),toTarget=new V()
-function checkAimLock(){
- if(!duel||!headBone||!body||resolved||paused){aimTarget='none';return}
- headBone.getWorldPosition(headProbe)
- // Offset slightly forward along head direction toward snout center
- headProbe.y+=.04
- bodyProbe.set(pos.x,.72,pos.z)
- rangerCam.getWorldDirection(camDir)
- const checkSphere=(center,r)=>{
-  toTarget.copy(center).sub(rangerCam.position)
-  const dist=toTarget.length();if(dist>34||dist<.5)return false
-  const proj=toTarget.dot(camDir);if(proj<=0)return false
-  return toTarget.lengthSq()-proj*proj<=r*r
- }
- if(checkSphere(headProbe,.36))aimTarget='head'
- else if(checkSphere(bodyProbe,.68))aimTarget='body'
- else aimTarget='none'
- const el=$('aim')
- el.classList.toggle('on-head',aimTarget==='head')
- el.classList.toggle('on-target',aimTarget==='body')
-}
 function mouseAim(e){
  const sticky=aimTarget==='head'?.68:aimTarget==='body'?.80:1
- const sensitivity=.00215*aimScale*(scope?scopeGain:1)*(fineAim?.38:1)*sticky*Math.tan(rangerCam.fov*pi/360)/Math.tan(65*pi/360)
- pan-=e.movementX*sensitivity
- tilt=T.MathUtils.clamp(tilt-e.movementY*sensitivity,-1.1,1.1)
+ [pan,tilt]=aim(e,{aimScale:aimScale*sticky,scope,scopeGain,fineAim,rangerCam,pan,tilt,pi})
 }
+
 document.addEventListener('mousemove',e=>{
  if(duel&&!paused&&!resolved&&locked())mouseAim(e)
 })
 let sampleTime=0,frames=0,shadowStamp=-5
+let slowSamples=0
 function adaptive(dt){
  frames++;sampleTime+=dt
  if(sampleTime>=.8){
- hudText('fps',Math.round(frames/sampleTime)+' FPS')
+ const fps=frames/sampleTime
+ slowSamples=limit>=1&&fps<25?slowSamples+1:0
+ if(slowSamples>=3){
+  $('quality').value='.7';limit=.7;ratio=Math.min(.7,ratio)
+  R.setPixelRatio(ratio);sun.castShadow=false;layers();slowSamples=0
+ }
+ hudText('fps',Math.round(fps)+(limit<1?' FPS · Eco':' FPS'))
  frames=0;sampleTime=0
  }
  if(dt<=0||time<.6||limit<1)return;dt=Math.min(dt,.09)
@@ -2026,27 +2530,69 @@ function climate(){lightIndex=+$('skyTime').value;let w=+$('climate').value;if(w
 for(let id of ['climate','skyTime']){let select=$(id);try{let saved=localStorage.getItem('t37-'+id);if(saved&&[...select.options].some(o=>o.value===saved))select.value=saved}catch{}select.onchange=()=>{try{localStorage.setItem('t37-'+id,select.value)}catch{}}}
 function launchMatch(){
  if(live)return
- duel=true;capture();explore=true;solo=true;start(false);time=0
+ humanTiger=$('role').value==='versus'
+ expedition=$('role').value==='field'
+ stations=expedition?fieldStations:shortStations
+ if(expedition){
+  postLights=installPosts(S,fieldStations,solid,blocked,shadow)
+  ranger.set(-22,0,-15);pan=heading=angle=Math.atan2(7,20);tilt=-.10
+  tiger.rotation.y=heading
+ }
+ for(const p of fieldStations)stationButton(p).hidden=true
+ stations.forEach((p,i)=>{
+  const el=stationButton(p)
+  el.hidden=false;el.textContent='Quiet '+p.name+' · '+(i+3)
+  el.onclick=()=>dispatchCrew(i)
+ })
+ $('roleName').textContent=expedition?'01 / T37 · EXPEDITION':humanTiger?'01 / T37 · EVADE':'01 / T37 · AI'
+ $('guideBtn').hidden=humanTiger
+ $('fieldKeys').textContent=expedition?'V camera · T map · 3–6 crew':humanTiger?'WASD move · C hide · Q dash · V view':'Hold G or toggle Guide · Stay below 50'
+ duel=true;explore=true;solo=true;start(false);time=0;gateZone.visible=townLine.visible=true
  $('hud').hidden=true;$('versus').hidden=false
  document.body.classList.add('match');climate()
- officer=staff[0].parent.clone();officer.position.copy(ranger);S.add(officer);bootShadow=shadow(0,5,1.1,1.1)
- rounded(officer,0x23302d,0,1.27,.45,.14,.14,.55)
- beam(officer,0x353832,[0,1.29,.55],[0,1.29,1.04],.042)
- beam(officer,0xff9c38,[0,1.29,.95],[0,1.29,1.01],.047)
- S.add(rangerCam);rangerCam.add(weapon)
- buildRifle()
- $('pause').querySelector('h2').textContent='Survive or rescue'
+ $('switchCamera').hidden=humanTiger
+ selectCamera(expedition?'tiger':'split')
+ officer=leadRig||staff[0].parent.clone();officer.position.copy(ranger);S.add(officer);bootShadow=shadow(0,5,1.1,1.1)
+ if(!leadRig){
+  const kit=veterinaryKit()
+  kit.userData.pose(0)
+  kit.position.z=-.26
+  officer.add(kit)
+ }
+ viewKit=veterinaryKit()
+ viewKit.visible=false
+ rangerCam.add(viewKit)
+ S.add(rangerCam)
+ $('pause').querySelector('h2').textContent='Rescue tools'
+ $('resume').textContent='Back to field (P)'
+ $('panelClock').textContent='LIVE · Clock running'
+ $('dispatch').hidden=humanTiger
+ $('trailProgress').hidden=!expedition
+
  $('pause').querySelectorAll('p').forEach((p,i)=>p.textContent=$('instructions').children[i].textContent)
  limit=+$('quality').value;ratio=Math.min(limit,1,Math.max(.62,Math.sqrt(2100000/(innerWidth*innerHeight))))
  R.setPixelRatio(ratio)
 }
 function tool(k){
  if(resolved)return
+ if(/^Digit[3-6]$/.test(k)){dispatchCrew(Number(k.slice(-1))-3);return}
+ if(k==='KeyT'){
+  $('calm').hidden=!$('calm').hidden;mapNext=0
+  if(!$('calm').hidden)drawCalm(time<flightAt-20)
+  return
+ }
+ if(k==='Digit1'){
+  if(time<alarmEnd+8){say('Siren cooling down');return}
+  alarm.copy(ranger);alarmEnd=time+2
+  for(let i=0;i<6;i++)cue(i%2?530:760,i*.3)
+  say('Siren · 2s');return
+ }
+ if(k==='Digit2'){deploy();return}
  if(k==='KeyO'){scope=!scope;return}
  if(k==='KeyU'&&time>=flightAt){
  flightAt=time+26
- if(!concealed){tagUntil=time+6;ping.copy(pos);say('Drone tracking · 6s')}
- else say('Canopy blocks signal')
+ hover.set(ranger.x+6*Math.sin(pan),4.2,ranger.z+6*Math.cos(pan))
+ say('Drone hovering · 6s')
  cue(620)
  }
  if(k==='KeyY'&&time>=scannerAt){
@@ -2054,198 +2600,173 @@ function tool(k){
  if(concealed)searchPrints();else if(ranger.distanceTo(pos)<19){ping.copy(pos);tagUntil=Math.max(tagUntil,time+3);say('Tracks found · last position')}
  else say('No tracks within 19 m')
  }
- if(k==='Enter'||k==='NumpadEnter')shoot()
+ if(k==='KeyK')intervene()
 }
-function showDamagePop(text,isHead){
- const el=$('dmgPop');if(!el)return
- el.textContent=text;el.classList.toggle('head',isHead)
- el.animate([{opacity:1,transform:'translate(-50%,-50%) scale('+(isHead?1.35:1.12)+')'},{opacity:1,transform:'translate(-50%,-135%) scale(1)'},{opacity:0,transform:'translate(-50%,-220%) scale(.92)'}],{duration:isHead?820:620,easing:'cubic-bezier(.16,1,.3,1)'})
+const explanations={
+ 'Guided home':'T37 entered the recovery enclosure under his own power.',
+ 'Sedated safely':'The team waited until T37 was calm, still and within reach.',
+ 'Timeout':'Three minutes elapsed before T37 reached safety.',
+ 'Town breach':'T37 crossed the western road boundary.',
+ 'Welfare failure':'Three bolts exhausted T37. The team stopped the rescue for his welfare.'
 }
-function shoot(e){
- if(e&&!locked()&&!dragLook&&e.clientX<innerWidth/2)return
- if(!duel||idx<0||paused||resolved||done||time<reloadAt||time>=180)return
- // Free Fire responsive firing: clicking while sprinting snaps out of sprint instead of ignoring input!
- const wasCharging=charging
- if(charging){charging=false;keys.KeyN=0;readyAt=time+.12}
- const spreadRad=getSpread()+(wasCharging?.018:0)
- reloadAt=time+2.4;shots++;reloadWasActive=true
- weaponKick=1;muzzleTime=.075
- bloom=Math.min(.085,bloom+.028)
- // Punchy vertical recoil + subtle horizontal drift (reduced when crouched/scoped)
- const recScale=(keys.KeyB?.62:1)*(scope?.72:1)*(fineAim?.75:1)
- recoilPitch+=.028*recScale
- recoilYaw+=(Math.random()-.5)*.012*recScale
- sfxShot(false)
- rangerCam.rotation.set(tilt+recoilPitch,pan+pi+recoilYaw,0,"YXZ");rangerCam.updateMatrixWorld();tiger.updateMatrixWorld(true)
- let point=e&&!locked()&&!dragLook?{x:e.clientX*4/innerWidth-3,y:1-2*e.clientY/innerHeight}:{x:0,y:0}
- // Apply Free Fire movement inaccuracy bloom (near 0 when standing still / scoped!)
- if(spreadRad>.0012){
-  const ang=Math.random()*pi*2,mag=Math.sqrt(Math.random())*spreadRad
-  const ndcScale=1/Math.tan(rangerCam.fov*pi/360)
-  point={x:point.x+Math.cos(ang)*mag*ndcScale/rangerCam.aspect,y:point.y+Math.sin(ang)*mag*ndcScale}
- }
- castDart.setFromCamera(point,rangerCam);castDart.far=34
- const muzzleWorld=new V()
- if(muzzleTip&&!scope)muzzleTip.getWorldPosition(muzzleWorld)
- else muzzleWorld.copy(rangerCam.position).add(new V(0,-.08,0))
- // Refresh bounds for the current skeletal pose before triangle testing.
- for(const m of feet){if(!m.boundingSphere)m.computeBoundingSphere()
- if(!m.userData.wide){m.boundingSphere.radius*=3;m.userData.wide=true}}
- let hit=castDart.intersectObjects(feet,false)[0]
- if(!hit){
-  // Check if shot hits ground or obstacle for tracer + impact puff
-  const endPt=new V();let blockedPt=null,hitWater=false
-  for(let t=.25;t<34;t+=.25){
-   castDart.ray.at(t,endPt)
-   if(endPt.y<=0){endPt.y=.02;hitWater=Math.hypot(endPt.x+14,(endPt.z+10)*1.04)<5;blockedPt=endPt.clone();break}
-   if(blocked(endPt.x,endPt.z,.035)){blockedPt=endPt.clone();break}
-  }
-  const dest=blockedPt||castDart.ray.at(32,new V())
-  spawnTracer(muzzleWorld,dest,0x78ffe0)
-  if(blockedPt)spawnBurst(blockedPt,hitWater?'water':'dirt')
-  say(spreadRad>.018?'Moving shot · wide spread':'Miss · reloading')
-  return
- }
- let p=new V()
- for(let t=.04;t<hit.distance;t+=.055){
-  castDart.ray.at(t,p)
-  if(p.y<0||blocked(p.x,p.z,.035)){
-   spawnTracer(muzzleWorld,p,0x78ffe0);spawnBurst(p,'dirt')
-   say('Blocked by cover');return
-  }
- }
- // Headshot detection using Bip01_Head world position (rewarding Free Fire drag-headshots!)
- let isHead=false
- if(headBone){
-  headBone.getWorldPosition(headProbe);headProbe.y+=.03
-  if(hit.point.distanceTo(headProbe)<.40)isHead=true
- }
- const dmg=isHead?55:34
- hits++;if(isHead)headshots++
- spawnTracer(muzzleWorld,hit.point,isHead?0xff5436:0xffc15e)
- spawnBurst(hit.point,isHead?'head':'body')
- sfxHit(isHead)
- const ch=$('confirmHit');ch.classList.toggle('head',isHead)
- ch.animate([{opacity:1,transform:'scale('+(isHead?1.7:1.4)+')'},{opacity:0,transform:'scale(.88)'}],isHead?460:370)
- showDamagePop(isHead?'-'+dmg+' HEADSHOT!':'-'+dmg,isHead)
- hp=Math.max(0,hp-dmg)
- tigerShake=Math.max(tigerShake,isHead?1.1:.68)
- tigerSlowUntil=time+(isHead?1.1:.65)
- tigerFlashUntil=time+(isHead?.52:.32)
- say((isHead?'HEADSHOT · ':'Direct hit · ')+hp+' HP')
- const fl=$('tigerFlash');if(fl)fl.animate([{opacity:isHead?.95:.65},{opacity:0}],isHead?540:360)
- if(!hp)finishMatch('Commander')
+let clockArmed=false,deadlineHandle
+function expireMatch(){
+ if(!resolved){time=180;finishMatch('Timeout')}
 }
-function finishMatch(w){
+function finishMatch(result){
  if(resolved)return
- release();resolved=w;finishAt=time;keys={};dragLook=false;scope=false
- $('versus').hidden=true;$('outcome').hidden=false
- $('outcome').textContent=w==='Tiger'?'Tiger wins  /  03:00 survived':'Commander wins  /  T37 sedated'
+ clearTimeout(deadlineHandle)
+ $('pause').hidden=true;paused=false;walkHeld=false
+ resolved=result;finishAt=time;keys={};dragLook=false;scope=false;release()
+ ambience?.stop();if(ac)ac.suspend().catch(()=>{})
+ $('versus').hidden=true
+ const success=result==='Guided home'||result==='Sedated safely'
+ $('end').querySelector('small').textContent=success?'RESCUE COMPLETE':humanTiger&&result==='Timeout'?'T37 EVADED THE TEAM':'RESCUE FAILED'
+ $('end').querySelector('h1').textContent=result
+ $('end').querySelector('p').textContent=explanations[result]
+ const earned=rating(success,3-hearts,skills.road)
+ $('stars').replaceChildren(...['Captured','Gentle','Safe'].map((name,i)=>{
+  const el=document.createElement('span')
+  el.className=earned[i]?'earned':'empty'
+  el.textContent=(earned[i]?'★ ':'☆ ')+name
+  return el
+ }))
+ const use=result==='Sedated safely'?'Used safely':interventionUsed?'Spent unsuccessfully':success?'Saved':'Unused'
+ $('skills').textContent='Road zone '+skills.road.toFixed(2)+' s · Edge observation '+skills.edge.toFixed(1)+' s\nQuiet walk '+skills.quiet.toFixed(1)+' m · Quiet recoveries '+skills.releases+'\nIntervention · '+use
+ const score=Math.max(0,(success?100:50)-(3-hearts)*20-(interventionUsed?10:0))
+ $('result').textContent='Welfare score '+score+' / 100  ·  '+(3-hearts)+' bolts'
+ $('end').hidden=false
+ const restScene=result==='Sedated safely'||result==='Welfare failure'
+ $('skipSleep').hidden=!restScene
+ if(restScene)motions['Idle_Lie Prone'].reset().play()
+ else done=true
 }
-function hudText(id,s){let e=$(id);if(e.textContent!==s)e.textContent=s}
+function boundary(){
+ if(time>=180)return finishMatch('Timeout')
+ if(pos.x<=-32)return finishMatch('Town breach')
+ if(Math.abs(pos.x)<=2.5&&pos.z>=28)return finishMatch('Guided home')
+}
+function steerTiger(d,wet,now){
+ [heading,speed]=steer(d,wet,now,{boltUntil,pos,ranger,guiding,act,time,followGuide,keys,points,noiseAt,wrap,heading,tigerPace})
+}
+
 function updateRanger(dt){
- if(time>=180){finishMatch('Tiger');return}
- let turn=(keys.ArrowLeft||0)-(keys.ArrowRight||0),up=(keys.KeyI||0)-(keys.KeyK||0)
+ if(resolved)return
+ let turn=(keys.ArrowLeft||0)-(keys.ArrowRight||0),up=(keys.KeyI||0)-(keys.PageDown||0)
  let steering=Math.min(dt,.1)*(fineAim?.38:1)
- pan+=turn*steering*(scope?.65:2.35);tilt=T.MathUtils.clamp(tilt+up*steering*(scope?.3:.88),-1.1,1.1)
- let forward=(keys.ArrowUp||0)-(keys.ArrowDown||0),side=(keys.KeyJ||0)-(keys.KeyL||0)
- const wantCrouch=!!keys.KeyB&&!rangerAir
- charging=!!(keys.KeyN&&forward>0&&!wantCrouch&&!scope&&!exhausted&&runPower>0&&!rangerAir)
- if(charging)readyAt=time+.12
- // Free Fire-style commander jump (. or / key)
- if((keys.Period||keys.Slash)&&!rangerAir){rangerVy=5.3;rangerAir=true;keys.Period=keys.Slash=0}
- // Crisp acceleration/deceleration + air control + rain grip factor
- const wishLen=Math.hypot(forward,side),fx=wishLen?forward/wishLen:0,sx=wishLen?side/wishLen:0
- const maxSpd=charging?6.6:wantCrouch?2.05:scope?2.2:4.65
- const wishVx=(fx*Math.sin(pan)-sx*Math.cos(pan))*maxSpd
- const wishVz=(fx*Math.cos(pan)+sx*Math.sin(pan))*maxSpd
- const grip=(1-.22*wetness.value)
- const accel=rangerAir?9:wishLen>0?28*grip:22*grip
- const blend=1-Math.exp(-accel*dt)
- rangerVel.x+=(wishVx-rangerVel.x)*blend;rangerVel.z+=(wishVz-rangerVel.z)*blend
+ pan+=turn*steering*(scope?.6:2.25);tilt=T.MathUtils.clamp(tilt+up*steering*(scope?.28:.8),-1.1,1.1)
+ const gap=pos.distanceTo(ranger)
+ const assisted=expedition&&(walkHeld||keys.KeyB&&keys.ArrowUp)&&!turn&&!dragLook&&!keys.KeyJ&&!keys.KeyL
+ let travelPan=pan
+ if(assisted){
+  const here=trailProgress(ranger),ahead=trailProgress(pos)
+  const target=ahead>here+3&&Math.abs(here-ahead)<22?routePoint(here+2.7):pos
+  // Follow the bends instead of cutting through trees at the hairpin.
+  travelPan=Math.atan2(target.x-ranger.x,target.z-ranger.z)
+  pan+=wrap(Math.atan2(pos.x-ranger.x,pos.z-ranger.z)-pan)*(1-Math.exp(-5*dt))
+ }
+ let forward=(walkHeld?1:keys.ArrowUp||0)-(keys.ArrowDown||0),side=(keys.KeyJ||0)-(keys.KeyL||0)
+ // Keep manual inputs independent. Releasing and pressing again inside the
+ // minimum distance lets a mouse-only player step back without rotating.
+ if(walkHeld&&!humanTiger){
+  if(backStep)forward=gap<6?-1:0
+  else if(gap<3.8)forward=0
+  if(backStep)travelPan=Math.atan2(pos.x-ranger.x,pos.z-ranger.z)
+ }
+ charging=!!(keys.KeyN&&forward>0&&!walkHeld&&!keys.KeyB&&!scope&&!exhausted&&runPower>0)
+ if(charging)readyAt=time+.28
+ let n=Math.ceil(dt*60),d=(charging?6.4:(walkHeld||keys.KeyB)?1.15:scope?1.8:4.35)*dt/Math.max(n,1)/Math.max(1,Math.hypot(forward,side))
  function legal(x,z){for(let k=-.85;k<1.6;k+=.48)if(Math.hypot(pos.x+k*Math.sin(heading)-x,pos.z+k*Math.cos(heading)-z)<.85)return false;return Math.abs(x)<33&&Math.abs(z)<33&&!blocked(x,z,.36)&&Math.hypot(x+14,(z+10)*1.04)>3.8&&Math.hypot(pos.x-x,pos.z-z)>1.25}
- const n=Math.max(1,Math.ceil(dt*60)),sd=dt/n
  for(let i=0;i<n;i++){
-  let nx=ranger.x+rangerVel.x*sd,nz=ranger.z+rangerVel.z*sd
-  if(legal(nx,ranger.z))ranger.x=nx;else rangerVel.x=0
-  if(legal(ranger.x,nz))ranger.z=nz;else rangerVel.z=0
+ let x=ranger.x+d*(forward*Math.sin(travelPan)-side*Math.cos(travelPan)),z=ranger.z+d*(forward*Math.cos(travelPan)+side*Math.sin(travelPan))
+ if(legal(x,ranger.z))ranger.x=x
+ if(legal(ranger.x,z))ranger.z=z
  }
- // Vertical jump physics + landing dip
- if(rangerAir){
-  ranger.y+=rangerVy*dt;rangerVy-=15.5*dt
-  if(ranger.y<=0){ranger.y=0;rangerVy=0;rangerAir=false;landDip=.14;spawnPuff(ranger.x,.08,ranger.z,0,.4,0,0xbba883,.55,.32,2.8,0,2)}
- }
- landDip*=Math.exp(-12*dt)
- rangerCrouch=T.MathUtils.damp(rangerCrouch,wantCrouch?1:0,14,dt)
- const moveSpd=Math.hypot(rangerVel.x,rangerVel.z)
  const stride=Math.hypot(ranger.x-officer.position.x,ranger.z-officer.position.z)
- runPower=T.MathUtils.clamp(runPower+dt*(charging?(moveSpd>.4?-24:0):14),0,100)
+ runPower=T.MathUtils.clamp(runPower+dt*(charging?(stride>.001?-25:0):12),0,100)
  if(runPower<=0)exhausted=true
- if(runPower>=28)exhausted=false
- pace=T.MathUtils.damp(pace,Math.min(1,moveSpd/4.5),14,dt)
- stridePhase+=Math.min(.48,stride)*3.7*(forward<0?-1:1)
- bobPhase+=dt*(moveSpd>0.3?Math.min(12,moveSpd*2.15):1.5)
- officer.position.set(ranger.x,ranger.y-.046*pace*Math.sin(stridePhase)**2-.24*rangerCrouch,ranger.z)
- for(let k of [-1,1]){
-  let phase=stridePhase+(k>0?pi:0)
-  officer.getObjectByName('hip'+k).rotation.x=-.47*pace*Math.sin(phase)
-  officer.getObjectByName('shin'+k).rotation.x=.62*pace*Math.max(0,Math.cos(phase))
-  officer.getObjectByName('sleeve'+k).rotation.set(-tilt*.62+.054*pace*k*Math.sin(phase),0,0)
+ if(runPower>=30)exhausted=false
+ pace=T.MathUtils.damp(pace,dt>0?Math.min(1,stride/dt*.5):0,15,dt)
+ const motion=Math.hypot(side,forward)
+ lateral=T.MathUtils.damp(lateral,motion?-side/ motion*(forward<0?-1:1):0,14,dt)
+ lean=T.MathUtils.damp(lean,charging?.15:.045*pace,9,dt)
+ lift=T.MathUtils.damp(lift,scope||recoil()>.01||(!interventionUsed&&pace<.15&&!eligibility())?1:0,12,dt)
+ stridePhase+=Math.min(.65,stride)*(charging?2.45:3.7)*(forward<0?-1:1)
+ officer.position.copy(ranger);officer.position.y=-.014*pace*Math.sin(stridePhase)**2
+ officer.rotation.order='YXZ'
+ officer.rotation.x=lean
+ officer.rotation.z=-lateral*pace*.064+.017*pace*Math.sin(stridePhase)
+ if(leadRig)officer.userData.animate(stridePhase,pace,charging,time,lift,lateral,recoil(),tilt)
+ else for(let k of [-1,1]){
+ let phase=stridePhase+(k>0?pi:0)
+ officer.getObjectByName('hip'+k).rotation.x=-.47*pace*Math.sin(phase)
+ officer.getObjectByName('shin'+k).rotation.x=.62*pace*Math.max(0,Math.cos(phase))
+ officer.getObjectByName('sleeve'+k).rotation.set(-tilt*.62+.054*pace*k*Math.sin(phase),0,0)
  }
  officer.rotation.y=pan;bootShadow.position.set(ranger.x,.025,ranger.z)
- // Decay recoil, bloom, muzzle flash, weapon kick
- recoilPitch*=Math.exp(-10*dt);recoilYaw*=Math.exp(-11*dt)
- bloom=Math.max(0,bloom-dt*.065)
- weaponKick*=Math.exp(-13*dt)
- muzzleTime=Math.max(0,muzzleTime-dt)
- if(muzzleFlash){muzzleFlash.visible=muzzleTime>0;muzzleFlash.material.opacity=muzzleTime/.075*.9;muzzleFlash.rotation.z+=dt*40}
- if(muzzleLight)muzzleLight.intensity=muzzleTime>0?6.5*(muzzleTime/.075):0
- // Reload complete cue + glowing vial + bolt cycle animation
- const loading=reloadAt>time
- if(reloadWasActive&&!loading){reloadWasActive=false;sfxReady()}
- if(vialMat){vialMat.emissiveIntensity=loading?.15+.38*(1-(reloadAt-time)/2.4):.85;vialMat.color.setHex(loading?0xffa842:0x5cffdd)}
- if(boltHandle){const rprog=loading?Math.max(0,Math.min(1,(reloadAt-time)/2.4)):0;boltHandle.position.z=.04+.065*Math.sin(rprog*pi)}
- // Dynamic camera: crouch eye height, bob, strafe roll, recoil kick, breathing sway
- const bobY=moveSpd>.35&&!rangerAir?Math.sin(bobPhase*2)*.024*Math.min(1,moveSpd/4.5):Math.sin(bobPhase)*.004
- const bobX=moveSpd>.35&&!rangerAir?Math.cos(bobPhase)*.014*Math.min(1,moveSpd/4.5):0
- const sway=(scope&&!fineAim)?Math.sin(time*1.35)*.0022*(wantCrouch?.35:1):0
- weaponRoll=T.MathUtils.damp(weaponRoll,-sx*.045*(moveSpd>0.2?1:0),10,dt)
- rangerCam.position.set(ranger.x+Math.cos(pan)*bobX,ranger.y+1.59-.46*rangerCrouch+bobY-landDip,ranger.z-Math.sin(pan)*bobX)
- rangerCam.rotation.set(tilt+recoilPitch+sway,pan+pi+recoilYaw,weaponRoll*.55,'YXZ')
- const targetFov=scope?26:charging?74:66
- rangerCam.fov=T.MathUtils.damp(rangerCam.fov,targetFov,18,dt)
- weapon.visible=!scope
- const adsX=scope?0:.18,adsY=scope?-.11:-.18
- weapon.position.set(adsX+bobX*.7,adsY+bobY*.65-landDip*.35,-.38+.11*weaponKick)
- weapon.rotation.set(T.MathUtils.damp(weapon.rotation.x,(charging?-.46:.04)+weaponKick*.24,14,dt),.08-sx*.04,weaponRoll)
- // Check target lock (red = body, gold = head) and update dynamic 4-prong crosshair spread!
+ // Smooth Free Fire camera bob, jump dip, crouch eye height, bloom, and dynamic FOV
+ const moveSpd=dt>0?stride/dt:0
+ if((keys.Period||keys.Slash)&&!rangerAir&&!walkHeld){rangerVy=5.2;rangerAir=true;keys.Period=keys.Slash=0}
+ if(rangerAir){ranger.y+=rangerVy*dt;rangerVy-=15.5*dt;if(ranger.y<=0){ranger.y=0;rangerVy=0;rangerAir=false;landDip=.14;spawnPuff(ranger.x,.08,ranger.z,0,.35,0,0xbba883,.5,.32,2.6,0,2)}}
+ landDip*=Math.exp(-12*dt)
+ rangerCrouch=T.MathUtils.damp(rangerCrouch,(walkHeld||keys.KeyB)&&!rangerAir?1:0,12,dt)
+ bobPhase+=dt*(moveSpd>.3?Math.min(11,moveSpd*2.1):1.4)
+ bloom=Math.max(0,bloom-dt*.06)
+ const bobY=moveSpd>.35&&!rangerAir?Math.sin(bobPhase*2)*.02*Math.min(1,moveSpd/4.5):Math.sin(bobPhase)*.004
+ const bobX=moveSpd>.35&&!rangerAir?Math.cos(bobPhase)*.012*Math.min(1,moveSpd/4.5):0
+ const sway=(scope&&!fineAim)?Math.sin(time*1.35)*.0022*(keys.KeyB?.35:1):0
+ rangerCam.position.set(ranger.x+Math.cos(pan)*bobX,ranger.y+1.59-.38*rangerCrouch+bobY-landDip,ranger.z-Math.sin(pan)*bobX)
+ rangerCam.rotation.set(tilt+.025*recoil()+sway,pan+pi,-lateral*.028*pace,'YXZ')
+ rangerCam.fov=T.MathUtils.damp(rangerCam.fov,scope?26:charging?68:perspective==='lead'?52:60,18,dt)
  checkAimLock()
- const spreadPx=Math.max(4,Math.min(34,Math.round(getSpread()*560)))
- $('aim').style.setProperty('--spread',spreadPx+'px')
- let flying=time<flightAt-20&&!concealed
+ const aimEl=$('aim');if(aimEl){const spread=rangerAir?.06:charging?.048:moveSpd>.4?(keys.KeyB?.007:.021):(scope?.001:.004);aimEl.style.setProperty('--spread',Math.max(4,Math.min(32,Math.round((spread+bloom)*520)))+'px')}
+ const sl=$('speedLines');if(sl)sl.style.opacity=(Math.abs(speed)>6.4||time<boltUntil)?'.7':'0'
+ const flying=time<flightAt-20
  drone.visible=flying
- if(flying){tagUntil=flightAt-20;ping.copy(pos);drone.position.set(pos.x+2*Math.sin(time),4.2,pos.z+2*Math.cos(time))}
- const cd=t=>t>time?Math.ceil(t-time)+'s':'ready'
- let left=Math.ceil(180-time);$('remain').style.background=left<=10?'#a83520':left<=30?'#80521c':'#0c221ee6'
- hudText('remain',Math.floor(left/60)+':'+String(left%60).padStart(2,'0'))
- hudText('vitals',hp+' HP   /   '+Math.floor(energy)+'% stamina')
- $('life').style.width=hp+'%';$('dashMeter').style.width=(100*Math.min(1,energy/24,Math.max(0,(time-dashEnd)/3)))+'%';hudText('evade',concealed?'Concealed · stay low':coverTime>0?'Taking cover…':flying?'Drone overhead · crouch near trees':jam?'Blocked · reverse and turn':time<tigerSlowUntil?'Sedative slowing!':winded?'Recovering':resting?'Resting':time<dashEnd?'Dashing':time<dashEnd+3?'Dash '+Math.ceil(dashEnd+3-time)+'s':energy<24||winded?'Dash · recover stamina':Math.hypot(pos.x+14,(pos.z+10)*1.04)<5?'Swimming · reach shore to dash':'Stay awake until 0:00')
- hudText('gear','U  Drone '+cd(flightAt)+'     ·     Y  Tracker '+cd(scannerAt))
- const [stText,stCls]=getStanceLabel()
- hudText('runStatus',(charging?'Sprinting · ':wantCrouch?'Crouching · ':exhausted?'Recovering · ':'N sprint · ')+Math.floor(runPower)+'%  ['+stText+']')
- hudText('ammo',(scope?'Scope  •  ':'')+(loading?'Reload '+(reloadAt-time).toFixed(1)+'s':'Dart ready  ·  34 m'))
- hudText('hitmsg',time<signalEnd?signal:'')
- $('lens').hidden=!scope
- $('round').hidden=!loading
- if(loading)$('round').style.setProperty('--ready',150*(2.4-reloadAt+time)+'deg')
- $('aim').classList.toggle('loading',loading)
+ if(flying)drone.position.copy(hover)
+ observing=flying&&!concealed&&Math.hypot(pos.x-hover.x,pos.z-hover.z)<=revealRadius
+ if(observing){tagUntil=flightAt-20;ping.copy(pos)}
+
+ let left=Math.ceil(180-time);$('remain').style.background=left<=10?'#a83520':left<=30?'#80521c':'#102822'
+ const clock=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+ hudText('remain',clock)
+ if(paused){
+  hudText('panelClock','LIVE · '+clock+' remaining')
+  updateToolInfo()
+ }
+ welfare(dt,stride,flying)
+ if(resolved)return
+ hudText('vitals','Stress '+Math.floor(stress)+' / '+boltLimit()+'   ·   Welfare '+'♥'.repeat(hearts)+'♡'.repeat(3-hearts))
+ $('stress').style.width=Math.min(100,100*stress/boltLimit())+'%'
+ $('stress').style.background=stress>=boltLimit()-25?'#ff9466':stress>=50?'#ffc66b':'#8be5c0'
+ const dist=pos.distanceTo(ranger)
+ hudText('evade',time<boltUntil?'Bolting · back away':pos.x< -25?'Town road to the west!':disturbance>7?'Too noisy · slow down':humanTiger?(concealed?'Under cover':'Evade until time runs out'):guiding?'Following the guide':stress>=50?'Give him quiet':dist>14?'Move within 14 m':dist<3?'Too close · step back':'Click Guide or hold G')
+ coach(dist)
+ if(!expedition)hudText('runStatus','T37 '+dist.toFixed(1)+' m away · Gate '+Math.round(Math.hypot(pos.x,pos.z-28))+' m')
+ hudText('care',humanTiger?(eligibility()||'Safe to sedate'):disturbance>7?'Noise rising':'Quiet')
+ hudText('signal',time<signalEnd?signal:'')
+ $('lens').hidden=!scope||!humanTiger&&perspective!=='split'
+
  let delta=wrap(Math.atan2(ping.x-ranger.x,ping.z-ranger.z)-pan)
- hudText('bearing',time<tagUntil?(flying?'LIVE · ':'LAST SEEN · ')+(Math.abs(delta)<.09?'Ahead':(delta>0?'◀ Left ':'Right ▶ ')+Math.round(Math.abs(delta)*180/pi)+'°')+'   /   '+Math.round(ping.distanceTo(ranger))+' m':'')
- // Low-HP tiger pulse + speed lines when dashing/sprinting
- const lp=$('lowHpPulse');if(lp)lp.style.opacity=hp<=35?String(.28+.24*Math.sin(time*7)):0
- const sl=$('speedLines');if(sl)sl.style.opacity=(time<dashEnd||Math.abs(speed)>6.8)?'.75':'0'
+ hudText('bearing',time<tagUntil?(observing?'LIVE · ':'LAST SEEN · ')+(Math.abs(delta)<.09?'Ahead':(delta>0?'◀ Left ':'Right ▶ ')+Math.round(Math.abs(delta)*180/pi)+'°')+'   /   '+Math.round(ping.distanceTo(ranger))+' m':'')
 }
+let perspective='split'
+function selectCamera(view){
+ perspective=view
+ $('versus').dataset.camera=view
+ $('switchCamera').textContent=({tiger:'T37 cam',lead:'Lead cam',split:'Split view'})[view]+'  ↻'
+ C.fov=view==='tiger'?49:58
+}
+function cycleCamera(){
+ if(!duel||humanTiger||paused||resolved)return
+ scope=false
+ selectCamera(perspective==='tiger'?'lead':perspective==='lead'?'split':'tiger')
+}
+$('switchCamera').onclick=cycleCamera
 function split(){
+ gradeFrame('match',sun,sky,fillLight,drawBoth)
+}
+function drawBoth(){
  let usePost=+$('quality').value>=.95&&ratio>=.78
  R.getDrawingBufferSize(viewportSize)
  let lw=innerWidth,lh=innerHeight
@@ -2263,10 +2784,13 @@ function split(){
  R.autoClear=false
  function render(cam,x,width,updateShadow){
   cam.aspect=width/ph;cam.updateProjectionMatrix()
-  for(let o of bushes)o.geometry=cam.position.distanceTo(o.boundingSphere.center)>(cam===rangerCam&&scope?48:29)?lowShrub:shrub
-  for(let patch of meadow){
-   let d=cam.position.distanceTo(patch.boundingSphere.center)*(cam===rangerCam&&scope?.65:1)
-   patch.geometry=d>35?sparse:d>20?medium:grass
+  const zooming=cam===rangerCam&&scope
+  const economy=limit<1
+  for(const {mesh,full,levels} of foliagePatches){
+   const d=cam.position.distanceTo(mesh.boundingSphere.center)*(zooming?.61:1)
+   mesh.visible=d<(economy?41:55)
+   mesh.geometry=d>(economy?18:26)?levels[1]:d>(economy?11:15)?levels[0]:full
+   mesh.castShadow=full!==grass&&d<19
   }
   R.shadowMap.needsUpdate=updateShadow
   if(usePost){
@@ -2277,65 +2801,150 @@ function split(){
   }
   R.clearDepth();R.render(S,cam)
  }
- officer.visible=true;bootShadow.visible=true;weapon.visible=false
- render(C,0,half,wantShadow)
- officer.visible=false;bootShadow.visible=false;tiger.visible=true;weapon.visible=!scope
- render(rangerCam,half,pw-half,false)
+ const splitView=perspective==='split'
+ const watchTiger=splitView||perspective==='tiger'&&!scope
+ officer.visible=bootShadow.visible=true
+ if(watchTiger)render(C,0,splitView?half:pw,wantShadow)
+ officer.visible=bootShadow.visible=false;tiger.visible=true
+ // Keep zoom and versus in first person. Pull in near solid scenery.
+ if(!splitView&&!watchTiger&&!humanTiger){
+  const eye=rangerCam.position.clone(),focus=new V(0,0,-10).applyQuaternion(rangerCam.quaternion).add(eye)
+  for(let i=1;i<=12;i++){
+   const p=new V((.085-.027*lift)*i,(.055-.035*lift)*i,(.265-.117*lift)*i).applyQuaternion(rangerCam.quaternion).add(eye)
+   if(p.y<.45||blocked(p.x,p.z,.22))break
+   rangerCam.position.copy(p)
+  }
+  officer.visible=bootShadow.visible=rangerCam.position.distanceTo(eye)>1.2
+  if(officer.visible)rangerCam.lookAt(focus)
+  else rangerCam.position.copy(eye)
+ }
+ if(splitView||!watchTiger){
+  if(!officer.visible&&(scope||recoil()>0)){
+   viewKit.visible=true
+   viewKit.position.set(.065,-.245-.18*(1-lift),-.53+recoil()*.04)
+   viewKit.rotation.set(.045+recoil()*.08,pi+.055,0,'YXZ')
+  }
+  render(rangerCam,splitView?half:0,splitView?pw-half:pw,watchTiger?false:wantShadow)
+  viewKit.visible=false
+ }
  R.autoClear=true;R.setScissorTest(false);R.shadowMap.autoUpdate=true
  if(usePost){
   splitTarget.scissorTest=false;splitTarget.viewport.set(0,0,pw,ph);splitTarget.scissor.set(0,0,pw,ph)
   fx.uniforms.source.value=splitTarget.texture;fx.uniforms.depthMap.value=splitTarget.depthTexture
   fx.uniforms.pixel.value.set(1/pw,1/ph);fx.uniforms.limits.value.set(C.near,C.far)
-  fx.uniforms.radius.value=ph*.105;fx.uniforms.splitMode.value=1
+  fx.uniforms.radius.value=ph*.105;fx.uniforms.splitMode.value=splitView?1:0
   R.setRenderTarget(null);R.setViewport(0,0,lw,lh);R.render(postScene,postCam)
  }else R.setViewport(0,0,lw,lh)
 }
 function finale(dt){
- const t=time-finishAt,caught=resolved==='Commander'
- C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()
- officer.visible=bootShadow.visible=weapon.visible=drone.visible=false;tiger.visible=true
- if(caught&&t<3){
- for(let [name,a] of Object.entries(motions)){a.weight=T.MathUtils.damp(a.weight,+(name==='Idle_Lie Prone'),5,dt);a.timeScale=1}
- mix.update(dt);ground();C.position.copy(pos).add(new V(3,1.4,2));C.lookAt(pos.x,.57,pos.z);clipCamera()
- }else if(caught){
- tiger.visible=false;truck.visible=true;rail.visible=false;truck.position.set(0,0,14+(t-3)*2.55)
- wheels.forEach(w=>w.rotation.x=t*5.4);C.position.set(1.95,1.42,32);C.lookAt(0,1.44,truck.position.z)
- sun.target.position.set(0,0,23);sun.position.set(-19,23,36)
- $('outcome').textContent='Returning to Vandalur rehabilitation centre'
+ // The result is already visible. This short sleep animation never delays it.
+ if(done)return
+ const t=time-finishAt
+ officer.visible=bootShadow.visible=drone.visible=false;tiger.visible=true
+ for(const [name,action] of Object.entries(motions)){
+  action.weight=T.MathUtils.damp(action.weight,+(name==='Idle_Lie Prone'),3,dt)
+  action.timeScale=.65
  }
+ turns.reset();mix.update(dt);ground()
+ if(t<.46&&leadRig){
+  officer.visible=true
+  officer.userData.animate(stridePhase,0,false,time,1,0,recoil(),tilt)
+  rangerCam.rotation.set(tilt+.025*recoil(),pan+pi,0,'YXZ')
+  rangerCam.position.copy(ranger).add(new V(.63,.28,1.85).applyQuaternion(rangerCam.quaternion))
+  rangerCam.position.y+=1.59
+  rangerCam.fov=46;rangerCam.aspect=innerWidth/innerHeight;rangerCam.updateProjectionMatrix()
+  R.render(S,rangerCam)
+  return
+ }
+ C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()
+ C.position.copy(pos).add(new V(3,1.45,3));C.lookAt(pos.x,1.1,pos.z);clipCamera()
  R.render(S,C)
- if(t>(caught?9:2)){
- done=true;ambience?.stop();$('outcome').hidden=true;$('end').hidden=false
- $('end').querySelector('small').textContent='VANDALUR    /    MATCH REPORT'
- $('end').querySelector('h1').textContent=resolved+' wins'
- $('end').querySelector('p').textContent=caught?'T37 fainted and was returned to the Vandalur rehabilitation centre for care.':'T37 stayed awake for three minutes and escaped the search.'
- $('result').textContent=hp+' HP left  ·  '+hits+' hit'+(hits===1?'':'s')+(headshots?' ('+headshots+' headshot'+(headshots===1?'':'s')+')':'')+' from '+shots+' shots · '+(shots?Math.round(hits*100/shots):0)+'% accuracy · '+locksBroken+' drone locks broken'
+ if(t>=3){done=true;$('skipSleep').hidden=true}
+}
+$('skipSleep').onclick=()=>{done=true;$('skipSleep').hidden=true}
+
+let followGuide=false,walkHeld=false,backStep=false
+function routeCaption(){
+ const mode=$('role').value
+ $('routeInfo').textContent=mode==='field'?'Bamboo grove to recovery yard · 4 noise zones':mode==='versus'?'Two players · evade the rescue lead until time runs out':'Short trail · 2 noise zones · recommended for first play'
+}
+$('role').onchange=routeCaption
+routeCaption()
+$('start').onclick=event=>{
+ const vs=$('role').value==='versus',field=$('role').value==='field'
+ $('introTitle').textContent=vs?'Rescue lead vs T37':field?'From bamboo grove to home':'Bring T37 back safely'
+ $('plan').textContent=vs?'Lead uses arrows and K. Tiger uses WASD to evade for 3 minutes.':'Click Guide. Hold Walk 3–14 m behind. Stop at noise.'
+ $('briefMap').textContent=vs?'Lead tracks with U. Tiger hides with C.':field?'Use Map to quiet the next orange zone. One crew, four posts.':'On Map, move one crew from Trail to Gate.'
+ $('briefWin').textContent=vs?'Lead wins by enclosure or safe sedation (K). Tiger wins only at timeout.':'Win at the green enclosure. After two minutes, safe sedation (K) also wins.'
+ $('briefCare').textContent=field?'Keep 6–11 m away. Release Walk when the crew moves.':'Stay below 50 stress. Stop when he needs quiet.'
+ $('intro').showModal()
+ const ok=!R.getContext().isContextLost()
+ $('begin').disabled=!ok
+ hudText('graphicsCheck',ok?'Graphics ready':'Graphics lost · reload')
+ hudText('inputCheck',event.isTrusted?'Input ready':'Use mouse or keyboard')
+ hudText('audioCheck','Checking audio…')
+ try{
+  ac??=new AudioContext()
+  const status=()=>hudText('audioCheck',ac.state==='running'&&!muted?'Audio ready':'Audio muted')
+  status()
+  ac.resume().then(()=>{status();if($('intro').open)cue(440)},status)
+ }catch{hudText('audioCheck','Audio unavailable')}
+}
+$('cancelBrief').onclick=()=>$('intro').close()
+$('begin').onclick=()=>{$('intro').close();launchMatch();$('begin').blur();$('start').blur()}
+$('advanced').onclick=()=>pauseGame(true)
+$('guideBtn').onclick=()=>{followGuide=!followGuide}
+
+$('mapBtn').onclick=()=>tool('KeyT')
+$('lookBtn').onclick=()=>tool('KeyO')
+$('walk').onpointerdown=e=>{
+ if(e.button!==0)return
+ backStep=!humanTiger&&pos.distanceTo(ranger)<3.8
+ $('walk').setPointerCapture(e.pointerId);walkHeld=true
+}
+$('walk').onpointerup=$('walk').onpointercancel=$('walk').onlostpointercapture=()=>walkHeld=false
+for(const button of document.querySelectorAll('[data-tool]'))button.onclick=()=>{
+ const k=button.dataset.tool
+ pauseGame(false);tool(k)
+}
+function coach(distance){
+ hudText('walk',!humanTiger&&(walkHeld?backStep:distance<3.8)?'Back up':'Hold Walk')
+ const zone=routeNoise()
+ const waiting=transfer<0&&zone>=0&&time>=boltUntil
+ $('mapBtn').classList.toggle('pulse',waiting&&$('calm').hidden)
+ if(waiting)hudText('evade','Noise ahead · quiet the '+stations[zone].name.toLowerCase())
+ showCoach(distance,{expedition,station:waiting?stations[zone].name:'',bolting:time<boltUntil,followGuide,keys,time,humanTiger,stress,walkHeld,scope})
+ if(!humanTiger&&distance<3.8&&!waiting)hudText('tips',walkHeld&&!backStep?'Release Walk. Hold Back up.':'Hold Back up to make space.')
+ if(transfer>=0&&time>=boltUntil){
+  hudText('tips','Hold position · '+stations[transfer].name+' quiet in '+Math.ceil(arrival-time)+' s')
+  $('walk').classList.remove('pulse')
+ }
+ if(expedition){
+  if(transfer>=0&&time>=boltUntil)hudText('evade','Crew en route to '+stations[transfer].name)
+  const metres=Math.max(0,Math.ceil(roadbook-trailProgress(pos)))
+  hudText('runStatus',metres+' m by trail · '+(crew>=0?stations[crew].name+' quiet':transfer>=0?'Crew moving':'Crew ready'))
+  $('trailFill').style.width=(100*trailProgress(pos)/roadbook).toFixed(1)+'%'
  }
 }
 
-$('start').onclick=launchMatch
 const oldDown=$('view').onpointerdown,oldMove=$('view').onpointermove
 $('view').oncontextmenu=e=>{if(duel)e.preventDefault()}
 $('view').onpointerdown=e=>{
  if(!duel)return oldDown(e)
  if(paused||resolved)return
  if(e.button===1){e.preventDefault();tool('KeyU');return}
- if(locked()){if(e.button===2)scope=!scope;else if(e.button===0)shoot();return}
- if(e.button===0){placeSight(e);shoot(e)}
- if(e.button===2){if(e.clientX<innerWidth/2)return;dragLook=true;placeSight();try{$('view').setPointerCapture(e.pointerId)}catch{}}
+ if(locked()){if(e.button===2)scope=!scope;return}
+ if(e.button===2){if(perspective==='split'&&e.clientX<innerWidth/2)return;if(perspective==='tiger'&&!scope)selectCamera('lead');dragLook=true;try{$('view').setPointerCapture(e.pointerId)}catch{}}
+
+
 }
 $('view').onpointermove=e=>{
  if(!duel)return oldMove(e)
- if(!locked()&&!paused&&!resolved){if(dragLook)mouseAim(e);else placeSight(e)}}
-// A second mouse button does not emit pointerdown while dragging.
-$('view').addEventListener('mousedown',e=>{if(duel&&e.button===0&&(e.buttons&2)&&(locked()||dragLook))shoot()})
+ if(!locked()&&!paused&&!resolved&&dragLook)mouseAim(e)}
+
+
 window.addEventListener('mouseup',e=>{if(e.button===2)dragLook=false})
 window.addEventListener('pointerup',e=>{if(e.button===2)dragLook=false})
 window.addEventListener('blur',()=>dragLook=false)
 init().catch(e=>{$('start').textContent='Load error · '+e.message;console.error(e)})
-
-
-
-
-
 

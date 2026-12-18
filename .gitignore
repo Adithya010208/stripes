@@ -4,3 +4,4 @@ test-shot-*.jpg
 .env*
 *.log
 
+/docs/assets/rescueLead.glb

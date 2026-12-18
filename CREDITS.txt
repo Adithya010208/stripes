@@ -1,5 +1,28 @@
-Animal models supplied by the project owner. Verify redistribution rights before public release.
-Three.js license in Three-License.txt
+T37 — Vandalur Chase
+PUBLIC RELEASE ON HOLD
+
+The following owner-supplied models have UNVERIFIED redistribution rights.
+The source folder and archive listings contained no identified license files.
+The GLB asset records identify Blender's exporter but no rights holder.
+
+Runtime model         Supplied source
+felis.glb             tiger/source/Tiger.fbx
+bear.glb              realistic-animated-bear-3d-model.zip
+elk.glb               realistic-animated-elk-3d-model.zip
+elephant.glb          elephant-stylized-3d-model.zip
+gazelle.glb           gazelle-stylized-3d-model.zip
+coyote.glb            coyote-stylized-3d-model.zip
+
+For each model record the creator, source URL, license and attribution,
+including coverage of textures, animations, conversion and distribution
+in downloadable games. Obtain permission or replace any uncleared asset.
+Keep docs/, Chase.html and model files out of public releases until cleared.
+The offline HTML embeds all six models.
+
+Software
+Three.js r170 — MIT, see Three-License.txt
+meshoptimizer — MIT, see docs/Meshoptimizer-License.txt
+Keep both notices with distributed builds.
 
 Poly Haven materials (CC0)
 https://polyhaven.com/a/bark_brown_02
@@ -16,3 +39,4 @@ https://polyhaven.com/a/gravelly_sand
 https://polyhaven.com/a/clay_roof_tiles_02
 https://polyhaven.com/a/weathered_planks
 
+Rescue lead (rescueLead.glb) - supplied EFT - Black Division PM.fbx and textures from eft-black-division-pm-gmodgarrys-mod.zip. Adapted for rescue with procedural animation. Author and redistribution rights unverified. Private use only pending clearance.

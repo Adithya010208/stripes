@@ -11,5 +11,8 @@
     "build": "node build.cjs",
     "start": "node server.cjs",
     "test": "npm run build && node test.cjs"
+  },
+  "devDependencies": {
+    "meshoptimizer": "^0.22.0"
   }
 }
