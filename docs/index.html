@@ -56,37 +56,62 @@ aside,.solo aside{width:clamp(185px,20vw,310px);max-height:68vh}#map{max-width:3
 </style>
 <dialog id=brief><small>LOCAL VERSUS　 /　 03:00</small><h2>Survive or rescue</h2><div id=instructions>
 <p>Tiger · Survive 3 minutes. WASD move, Shift sprint, Q dash, Space jump, V view, Tab look back. Hold C off the trail near trees for 0.6s to hide from drones and leave no prints. Darts can still hit you.</p>
-<p>Commander · Arrows move and turn, J / L strafe, B slow walk, N sprint forward with dart lowered. Mouse aims, left click fires, right click or O zooms, H steadies aim. M switches to direct clicks and right-drag turning. Range 32 m, reload 3s.</p>
-<p>U or middle click launches a drone for 6s. Y scans within 19 m. If T37 hides, it finds the newest nearby print instead. Prints fade in 9s or 4s in rain. Three hits bring T37 back to Vandalur.</p>
+<p>Commander · Arrows move and turn, J / L strafe, B crouch/steady, N sprint, . or / jump. Mouse aims (red = body, gold = head), left click fires (headshots deal 55 dmg!), right click or O zooms, H steadies aim. M switches aiming mode. Range 34 m, reload 2.4s.</p>
+<p>U or middle click launches a drone for 6s. Y scans within 19 m. If T37 hides, it finds the newest nearby print instead. Prints fade in 9s or 4s in rain. Two headshots or three body shots bring T37 back to Vandalur.</p>
 </div><form method=dialog><button>Back to title</button></form></dialog>
 <style>
 .match #hud,.match #cover,[hidden]{display:none!important}
 .match #view{cursor:crosshair;touch-action:none}
-#versus,#outcome{position:fixed;inset:0;pointer-events:none;color:#fff9e7;font:600 clamp(12px,1.16vw,19px)/1.55 Segoe UI,Arial;text-shadow:0 1px 4px black;background:linear-gradient(#051512b8,transparent 25%,transparent 70%,#031510cf)}
-#versus:before{content:'';position:absolute;left:50%;height:100%;border-left:2px solid #0c201f}
-#versus article{position:absolute;left:2%;top:4%;width:40%}
-#versus article+article{left:57%}
-#versus b{font:700 .9em monospace;letter-spacing:.12em;color:#ffbf61}
-#versus article+article b,#bearing{color:#87ffe0}
-#remain,#outcome span{position:absolute;top:3%;left:50%;transform:translateX(-50%);background:#102822;border:1px solid #fff4;border-radius:9px;padding:.42em .75em;font:bold 1.4em monospace}
-#versus aside{all:unset;position:absolute;bottom:4%;left:2%;width:46%}
-#versus aside+aside{left:52%}
-#life{height:5px;background:#ffb646}
-#lens{position:absolute;left:75%;top:50%;width:min(44vw,80vh);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #10211c;border-radius:50%;box-shadow:0 0 0 90vw #02140ec2;clip-path:inset(-50vh calc(50% - 25vw))}
-#aim,#bearing,#hitmsg{position:absolute;left:75%;top:50%;transform:translate(-50%,-50%);text-align:center}
+#versus,#outcome{position:fixed;inset:0;pointer-events:none;color:#fff9e7;font:600 clamp(12px,1.12vw,17px)/1.45 Segoe UI,Arial;text-shadow:0 1px 4px #000c;background:linear-gradient(#04120eb5,transparent 22%,transparent 74%,#03120dc9)}
+#versus:before{content:'';position:absolute;left:50%;top:0;height:100%;width:2px;margin-left:-1px;background:linear-gradient(transparent,#1b3b34 15%,#0a1e1a 50%,#1b3b34 85%,transparent);box-shadow:0 0 10px #000a}
+#versus article{position:absolute;left:2%;top:3.5%;width:40%}
+#versus article+article{left:53%}
+#versus b{font:800 .86em monospace;letter-spacing:.14em;color:#ffbf61}
+#versus article+article b,#bearing{color:#78ffe0}
+#remain,#outcome span{position:absolute;top:2.8%;left:50%;transform:translateX(-50%);background:#0c221ee6;border:1px solid #9be8d250;border-radius:10px;padding:.34em .72em;font:bold 1.35em monospace;box-shadow:0 4px 18px #0008;backdrop-filter:blur(4px)}
+#versus aside{all:unset;position:absolute;bottom:3.4%;left:2%;width:46%;font-size:.86em;color:#e6f0e8}
+#versus aside+aside{left:52.5%;width:45.5%}
+.hpWrap{position:relative;width:62%;max-width:290px;height:9px;margin-top:4px;background:#081613b8;border:1px solid #ffffff30;border-radius:5px;overflow:hidden;box-shadow:0 2px 8px #0006}
+.hpWrap:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(33.33% - 1px),#081613cc calc(33.33% - 1px) 33.33%);pointer-events:none}
+#life{height:100%;background:linear-gradient(90deg,#ff6a38,#ffbe4f);transition:width .18s ease-out;box-shadow:0 0 10px #ff9e3d80}
+#tigerFlash,#speedLines{position:fixed;left:0;top:0;width:50%;height:100%;pointer-events:none;opacity:0}
+#tigerFlash{box-shadow:inset 0 0 90px #ff5a1f,inset 0 0 28px #ffb13c;transition:opacity .12s}
+#speedLines{background:repeating-conic-gradient(from 0deg at 50% 50%,transparent 0deg 14deg,#e9fffa1f 14.5deg 15deg);mask:radial-gradient(circle,transparent 38%,black 76%);transition:opacity .18s}
+#lowHpPulse{position:fixed;left:0;top:0;width:50%;height:100%;pointer-events:none;opacity:0;box-shadow:inset 0 0 85px #c92614a8}
+#lens{position:absolute;left:75%;top:50%;width:min(44vw,80vh);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #162823;border-radius:50%;box-shadow:inset 0 0 42px #031510d8,0 0 0 2px #4ee6c038,0 0 0 90vw #02100bd9;clip-path:inset(-50vh calc(50% - 25vw))}
+#lens:before{content:'';position:absolute;inset:0;border-radius:50%;background:linear-gradient(transparent calc(50% - .75px),#8dffe2b8 calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px)),linear-gradient(90deg,transparent calc(50% - .75px),#8dffe2b8 calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px));mask:radial-gradient(circle,transparent 7px,black 8px 34%,transparent 35% 100%),radial-gradient(circle,#000 0 3px,transparent 4px)}
+#lens:after{content:'2.5×  MIL-DOT';position:absolute;bottom:14%;left:50%;transform:translateX(-50%);font:700 10px monospace;letter-spacing:.18em;color:#8fffe0c8;text-shadow:0 1px 3px #000}
+#scopeTicks{position:absolute;inset:0;border-radius:50%;background:repeating-linear-gradient(90deg,transparent 0 18px,#8fffe070 18px 19px) center/42% 8px no-repeat,repeating-linear-gradient(0deg,transparent 0 16px,#8fffe070 16px 17px) center/8px 40% no-repeat;mask:radial-gradient(circle,transparent 14px,black 15px 38%,transparent 39%)}
+#aim,#bearing,#hitmsg,#dmgPop{position:absolute;left:75%;top:50%;transform:translate(-50%,-50%);text-align:center}
 body:not(.match) #zoomField{display:none!important}#adjust{display:none}.match #adjust{display:block;margin-block:12px;color:#ffd992}#sensitivity{accent-color:#ffba55;vertical-align:middle}
-#aim:before{content:'';position:absolute;inset:-7px;background:linear-gradient(white,white) center/1px 100% no-repeat,linear-gradient(white,white) center/100% 1px no-repeat;mask:radial-gradient(transparent 8px,black 9px);filter:drop-shadow(0 1px 1px black)}
-#aim{width:24px;height:24px;border:1px solid #fff9;border-radius:100%;box-shadow:0 0 3px #000}
-#round,#confirmHit{pointer-events:none;position:absolute;inset:-12px;border-radius:50%}
-#round{background:conic-gradient(#ffc15e var(--ready),#102421a8 0);mask:radial-gradient(transparent 58%,black 61%)}
-#confirmHit{opacity:0;transform:rotate(45deg);background:linear-gradient(45deg,transparent 47%,#fff 48% 52%,transparent 53%),linear-gradient(-45deg,transparent 47%,#fff 48% 52%,transparent 53%);mask:radial-gradient(transparent 35%,black 37%)}
-#aim.precise{border-color:#5bffde;box-shadow:0 0 5px #20d4aa}
-#aim.loading:after{background:#fff9}
-#aim:after{content:'';position:absolute;inset:9px;border-radius:100%;background:#ffbe46;box-shadow:0 0 3px #000}
-#bearing{top:31%}#hitmsg{top:62%;color:#ffdf95}
+/* Dynamic Free Fire-style 4-prong crosshair */
+#aim{--spread:7px;--xh:#f5fff9;--xhGlow:0 0 3px #000c;width:0;height:0;pointer-events:none;transition:opacity .08s}
+#aim .dot{position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:#ffca57;box-shadow:0 0 4px #000,0 0 5px #ffbe46aa;transition:background .07s,transform .07s}
+#aim .tick{position:absolute;background:var(--xh);box-shadow:var(--xhGlow);border-radius:1px;transition:background .07s}
+#aim .t{width:2px;height:8px;left:-1px;bottom:var(--spread)}
+#aim .b{width:2px;height:8px;left:-1px;top:var(--spread)}
+#aim .l{height:2px;width:8px;top:-1px;right:var(--spread)}
+#aim .r{height:2px;width:8px;top:-1px;left:var(--spread)}
+#aim.on-target{--xh:#ff5a4a;--xhGlow:0 0 6px #ff3322cc}
+#aim.on-target .dot{background:#ff4b3a;transform:scale(1.25)}
+#aim.on-head{--xh:#ffd54a;--xhGlow:0 0 8px #ff3d24ee}
+#aim.on-head .dot{background:#ff2d20;box-shadow:0 0 6px #ffde59,0 0 10px #ff2b1e;transform:scale(1.5)}
+#aim.precise:not(.on-target):not(.on-head){--xh:#5bffde;--xhGlow:0 0 6px #20d4aacc}
+#aim.loading .dot{background:#ffffff66}
+#aim.loading .tick{opacity:.42}
+#round,#confirmHit{pointer-events:none;position:absolute;left:-18px;top:-18px;width:36px;height:36px;border-radius:50%}
+#round{background:conic-gradient(#ffc15e var(--ready),#10242199 0);mask:radial-gradient(transparent 62%,black 65%)}
+#confirmHit{opacity:0;left:-17px;top:-17px;width:34px;height:34px;background:linear-gradient(45deg,transparent 46%,#fff 47% 53%,transparent 54%),linear-gradient(-45deg,transparent 46%,#fff 47% 53%,transparent 54%);mask:radial-gradient(transparent 24%,black 26% 78%,transparent 80%);filter:drop-shadow(0 0 3px #000)}
+#confirmHit.head{background:linear-gradient(45deg,transparent 44%,#ff3b28 45% 55%,transparent 56%),linear-gradient(-45deg,transparent 44%,#ff3b28 45% 55%,transparent 56%);filter:drop-shadow(0 0 6px #ffd44d)}
+#dmgPop{top:44%;left:75%;font:900 clamp(15px,1.5vw,24px)/1 monospace;letter-spacing:.04em;color:#fff7dc;text-shadow:0 2px 6px #000,0 0 12px #ff8a2a;opacity:0;white-space:nowrap}
+#dmgPop.head{color:#ff452e;text-shadow:0 2px 4px #000,0 0 10px #000,0 0 14px #ffcf40}
+#stancePill{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:4px;font:700 10px/1.5 monospace;letter-spacing:.1em;background:#102923c9;border:1px solid #84ffe240;color:#8fffe0;vertical-align:middle}
+#stancePill.tight{background:#0f3a2ee6;border-color:#5effd6aa;color:#78ffe0}
+#stancePill.loose{background:#472512d6;border-color:#ff9e4a90;color:#ffc978}
+#bearing{top:21.5%;font-size:.86em;letter-spacing:.04em;white-space:nowrap}#bearing:not(:empty){background:#081c17cc;padding:2px 10px;border-radius:10px;border:1px solid #78ffe048;box-shadow:0 2px 8px #0006}#hitmsg{top:62%;color:#ffe29b;font-size:.96em;letter-spacing:.03em}
 #outcome{display:grid;place-items:end center;padding-bottom:8vh;font-size:clamp(18px,2.4vw,38px)}
 .match #pause,.match #end{z-index:20}
 </style>
-<div id=versus hidden><div id=lens hidden></div><article><b>01　/　TIGER</b><div id=vitals></div><div style="width:60%;background:#0006"><div id=life></div></div></article><article><b>02　/　RESCUE COMMANDER</b><div id=ammo></div><div id=runStatus style="font-size:.9em;color:#bdeedb"></div></article><div id=fps style="position:absolute;left:50%;top:calc(3% + 4.3em);transform:translateX(-50%);font:600 12px monospace;color:#edffee;background:#102822c9;border-radius:5px;padding:4px 7px"></div><div id=remain>3:00</div><aside><div style="height:4px;width:120px;background:#fff3;margin-bottom:6px"><div id=dashMeter style="height:100%;background:#8af1c6"></div></div><div id=evade></div>WASD · Shift sprint · Q dash · Tab look back</aside><aside><div id=gear></div><span id=aimHelp>Click target · Right-drag turn · Wheel zoom · M lock</span></aside><div id=aim><i id=round hidden></i><i id=confirmHit></i></div><div id=bearing></div><div id=hitmsg></div></div>
+<div id=versus hidden><div id=tigerFlash></div><div id=lowHpPulse></div><div id=speedLines></div><div id=lens hidden><div id=scopeTicks></div></div><article><b>01　/　TIGER</b><div id=vitals></div><div class=hpWrap><div id=life></div></div></article><article><b>02　/　RESCUE COMMANDER</b><div id=ammo></div><div id=runStatus style="font-size:.86em;color:#bdeedb"></div></article><div id=fps style="position:absolute;left:50%;top:calc(2.8% + 3.4em);transform:translateX(-50%);font:700 11px monospace;color:#dffff4;background:#0c221ec9;border:1px solid #ffffff22;border-radius:5px;padding:3px 7px"></div><div id=remain>3:00</div><aside><div style="height:5px;width:136px;background:#0a1d19bb;border:1px solid #ffffff2b;border-radius:3px;overflow:hidden;margin-bottom:5px"><div id=dashMeter style="height:100%;background:linear-gradient(90deg,#52d6b0,#a8ffdf)"></div></div><div id=evade></div>WASD · Shift sprint · Q dash · Space jump · Tab look back</aside><aside><div id=gear></div><span id=aimHelp>Click target · Right-drag turn · Wheel zoom · M lock</span></aside><div id=aim><i class="tick t"></i><i class="tick b"></i><i class="tick l"></i><i class="tick r"></i><i class=dot></i><i id=round hidden></i><i id=confirmHit></i></div><div id=dmgPop></div><div id=bearing></div><div id=hitmsg></div></div>
 <div id=outcome hidden></div>
 <script src="game.js"></script>

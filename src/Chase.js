@@ -3,11 +3,61 @@ import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeomet
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 const $=id=>document.getElementById(id),S=new T.Scene(),C=new T.PerspectiveCamera(58,1,.045,240),R=new T.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:'high-performance'}),V=T.Vector3,pi=Math.PI
-let motions={},body,solo=false,jump=-10,voice=-10,snarl=false,resting=false,ac,drone=new T.Group(),rotors=[],lastAct='',extra=0,completed=false
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1;R.outputColorSpace=T.SRGBColorSpace
+let motions={},body,headBone=null,solo=false,jump=-10,voice=-10,snarl=false,resting=false,ac,drone=new T.Group(),rotors=[],lastAct='',extra=0,completed=false
 S.add(drone)
 function sound(low){if(!ac)return;let n=ac.sampleRate*(low?1:2),b=ac.createBuffer(1,n,ac.sampleRate),v=b.getChannelData(0)
 for(let i=0;i<n;i++)v[i]=(Math.random()*2-1)*Math.sin(pi*i/n)*(.7+.3*Math.cos(i*.0018))
 let o=ac.createBufferSource(),f=ac.createBiquadFilter();o.buffer=b;f.frequency.value=low?185:530;f.frequency.exponentialRampToValueAtTime(120,ac.currentTime+n/ac.sampleRate);f.Q.value=6;o.connect(f);f.connect(ac.destination);o.start()}
+function sfxShot(headshot=false){
+ if(!ac||muted||paused)return
+ const t=ac.currentTime
+ // Compressed-air snap + pneumatic hiss
+ let n=Math.ceil(ac.sampleRate*.22),b=ac.createBuffer(1,n,ac.sampleRate),v=b.getChannelData(0)
+ for(let i=0;i<n;i++){let u=i/ac.sampleRate;v[i]=(Math.random()*2-1)*Math.exp(-u*26)*(1-Math.exp(-u*900))}
+ let s=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain()
+ s.buffer=b;bp.type='bandpass';bp.frequency.setValueAtTime(1850,t);bp.frequency.exponentialRampToValueAtTime(420,t+.16);bp.Q.value=1.2
+ g.gain.setValueAtTime(.34,t);g.gain.exponentialRampToValueAtTime(.001,t+.21)
+ s.connect(bp);bp.connect(g);g.connect(ac.destination);s.start(t)
+ // Punchy low mechanical thump
+ let osc=ac.createOscillator(),og=ac.createGain()
+ osc.type='triangle';osc.frequency.setValueAtTime(175,t);osc.frequency.exponentialRampToValueAtTime(48,t+.12)
+ og.gain.setValueAtTime(.28,t);og.gain.exponentialRampToValueAtTime(.001,t+.14)
+ osc.connect(og);og.connect(ac.destination);osc.start(t);osc.stop(t+.15)
+ // Bolt cycle metallic click
+ let clk=ac.createOscillator(),cg=ac.createGain()
+ clk.type='square';clk.frequency.setValueAtTime(1400,t+.09);clk.frequency.exponentialRampToValueAtTime(620,t+.13)
+ cg.gain.setValueAtTime(.0001,t);cg.gain.setValueAtTime(.035,t+.09);cg.gain.exponentialRampToValueAtTime(.0001,t+.135)
+ clk.connect(cg);cg.connect(ac.destination);clk.start(t+.09);clk.stop(t+.14)
+}
+function sfxHit(isHead){
+ if(!ac||muted||paused)return
+ const t=ac.currentTime
+ if(isHead){
+  // Crisp Free Fire-style headshot double chime + crunch
+  for(let [f,d,amp,dur] of [[1320,0,.14,.18],[1980,.035,.16,.28],[2640,.06,.07,.22]]){
+   let o=ac.createOscillator(),g=ac.createGain()
+   o.type='sine';o.frequency.setValueAtTime(f,t+d);o.frequency.exponentialRampToValueAtTime(f*1.06,t+d+dur)
+   g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(amp,t+d+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d+dur)
+   o.connect(g);g.connect(ac.destination);o.start(t+d);o.stop(t+d+dur+.01)
+  }
+ }else{
+  let o=ac.createOscillator(),g=ac.createGain()
+  o.type='triangle';o.frequency.setValueAtTime(520,t);o.frequency.exponentialRampToValueAtTime(210,t+.09)
+  g.gain.setValueAtTime(.14,t);g.gain.exponentialRampToValueAtTime(.0001,t+.11)
+  o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.12)
+ }
+}
+function sfxReady(){
+ if(!ac||muted||paused)return
+ const t=ac.currentTime
+ for(let [f,d] of [[680,0],[1020,.055]]){
+  let o=ac.createOscillator(),g=ac.createGain()
+  o.type='triangle';o.frequency.value=f
+  g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.045,t+d+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d+.075)
+  o.connect(g);g.connect(ac.destination);o.start(t+d);o.stop(t+d+.08)
+ }
+}
 let naturalSeed=17317
 const wild=()=> (naturalSeed=naturalSeed*48271%2147483647)/2147483647
 let seed=882,rand=()=> (seed=seed*16807%2147483647)/2147483647
@@ -30,10 +80,10 @@ const heavens=new T.ShaderMaterial({
  #include <colorspace_fragment>
  }`})
 const dome=mesh(new T.SphereGeometry(147,44,28),heavens);dome.renderOrder=-10
-let sun=new T.DirectionalLight(0xffdfae,2.4),sky=new T.HemisphereLight(0xfffaff,0xab9465,1.7)
+let sun=new T.DirectionalLight(0xffe0b0,2.75),sky=new T.HemisphereLight(0xeef6ff,0x9e8458,1.25)
 sun.position.set(-25,32,15);S.add(sun,sky)
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;S.add(sun.target)
-Object.assign(sun.shadow.camera,{left:-19,right:19,top:19,bottom:-19,far:100});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(1536,1536);sun.shadow.normalBias=.035;sun.shadow.bias=-.0003
+Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,far:96});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.045;sun.shadow.bias=-.0002;sun.shadow.radius=2.2
 
 let leaves=new T.PlaneGeometry(),grass=new T.BufferGeometry()
 {
@@ -779,28 +829,31 @@ function landscape(now,dt){
 }
 let inspecting=false,az=.48,el=.085,range=1.26,portrait=true,showPause=false,coat=[]
 function groom(m){
- for(let k=1;k<=6;k++){
- let f=k/6,mat=m.material.clone()
- mat.side=T.FrontSide;mat.alphaTest=.41;mat.transparent=true;mat.opacity=.67;mat.depthWrite=false;mat.roughness=.92
- mat.customProgramCacheKey=()=>'guardhair'+k
+ for(let k=1;k<=5;k++){
+ let f=k/5,mat=m.material.clone()
+ mat.side=T.FrontSide;mat.alphaTest=.32;mat.transparent=true;mat.opacity=.38*(1-f*.52);mat.depthWrite=false;mat.roughness=.88
+ if(mat.emissive)mat.emissive.setScalar(.06)
+ mat.customProgramCacheKey=()=>'guardhair_v2_'+k
  mat.onBeforeCompile=q=>{
  let depth=f.toFixed(4)
  q.vertexShader=q.vertexShader.replace('#include <begin_vertex>',`
  #include <begin_vertex>
- float reach=mix(.008,.0015,smoothstep(1.16,1.45,position.z))*smoothstep(.03,.25,position.y);
- transformed+=reach*${depth}*(normal+vec3(.0,-.57,-.69)*${depth});
+ float reach=mix(.0065,.0012,smoothstep(1.16,1.45,position.z))*smoothstep(.05,.32,position.y);
+ transformed+=reach*${depth}*(normal+vec3(.0,-.52,-.64)*${depth});
  `)
  q.fragmentShader=q.fragmentShader.replace('#include <map_fragment>',`
  #include <map_fragment>
- vec2 fiber=floor(vMapUv*vec2(2450.,2100.));
+ vec2 fiber=floor(vMapUv*vec2(880.,680.));
  vec3 h=fract(fiber.xyx*vec3(.1031,.1030,.0973));
  h+=dot(h,h.yzx+33.33);
  float rnd=fract((h.x+h.y)*h.z);
- if(rnd<.52+.45*${depth}) discard;
- diffuseColor.rgb*=.77+.36*rnd;
+ float keep=smoothstep(.42+.38*${depth},.88,rnd);
+ if(keep<.04) discard;
+ diffuseColor.a*=keep;
+ diffuseColor.rgb*=mix(.80,1.08,rnd);
  `).replace('#include <opaque_fragment>',`
- float back=pow(clamp(1.-abs(dot(normalize(vViewPosition),normal)),0.,1.),3.);
- outgoingLight+=vec3(.19,.109,.046)*back;
+ float back=pow(clamp(1.-abs(dot(normalize(vViewPosition),normal)),0.,1.),3.2);
+ outgoingLight+=vec3(.21,.105,.034)*back;
  #include <opaque_fragment>
  `)}
  let layer=new T.SkinnedMesh(m.geometry,mat);layer.bind(m.skeleton,m.bindMatrix);layer.frustumCulled=false;layer.renderOrder=k;layer.receiveShadow=true;layer.name='Guard hair '+k
@@ -839,16 +892,16 @@ function studio(dt,now){
  drawWorld()
 }
 async function init(){
- let [g,...animals]=await Promise.all(['felis','elephant','gazelle','bear','elk','coyote'].map(load));tiger.add(g.scene);g.scene.traverse(o=>{if(o.isSkinnedMesh){o.material.emissiveMap=o.material.map;o.material.emissive.setScalar(.24);o.material.color.setScalar(1.36);o.material.map.anisotropy=12;o.material.roughness=.91
+ let [g,...animals]=await Promise.all(['felis','elephant','gazelle','bear','elk','coyote'].map(load));tiger.add(g.scene);g.scene.traverse(o=>{if(o.isSkinnedMesh){o.material.emissiveMap=o.material.map;o.material.emissive.setScalar(.11);o.material.color.setScalar(1.26);o.material.map.anisotropy=12;o.material.roughness=.86
  o.material.onBeforeCompile=q=>{
  q.fragmentShader=q.fragmentShader.replace('#include <map_fragment>',`
  #include <map_fragment>
- vec2 strand=floor(vMapUv*vec2(3200.,1200.));
+ vec2 strand=floor(vMapUv*vec2(1800.,820.));
  float hair=fract(sin(dot(strand,vec2(12.9898,78.233)))*43758.5453);
- diffuseColor.rgb*=.93+.14*hair;
+ diffuseColor.rgb*=.95+.10*hair;
  `).replace('#include <opaque_fragment>',`
- float edge=pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
- outgoingLight+=vec3(.15,.085,.034)*edge*(.34+hair);
+ float edge=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.8);
+ outgoingLight+=vec3(.19,.102,.038)*edge*(.42+.58*hair);
  #include <opaque_fragment>
  `)}
  }});mix=new T.AnimationMixer(g.scene)
@@ -856,6 +909,7 @@ async function init(){
 for(let a of g.animations){let clip=mix.clipAction(a);motions[a.name.split('|')[1]]=clip;clip.play();clip.weight=0}
 walk.weight=1;body.traverse(o=>{if(o.isSkinnedMesh)feet.push(o)
 if(o.isBone&&/(Toe0|Finger0)$/.test(o.name)){let pad=shadow(0,0,.53,.62,tiger);pad.material=shadowMat.clone();pad.material.color.set(0x050504);paws.push([o,pad])}})
+ headBone=body.getObjectByName('Bip01_Head')||null
  // The supplied howl starts with all four paws planted. Sample its quiet lead-in independently.
  let neutral=motions.Howl.getClip().clone();neutral.name='Stand'
  motions.Stand=mix.clipAction(neutral).play()
@@ -868,7 +922,9 @@ if(o.isBone&&/(Toe0|Finger0)$/.test(o.name)){let pad=shadow(0,0,.53,.62,tiger);p
  S.traverse(o=>{if(o.isSkinnedMesh){o.castShadow=true;o.receiveShadow=true}})
 water.visible=false;tiger.visible=false
  await Promise.all([bark,stone,cast,concrete,paint,earthMat].map(m=>m.map.image?.decode?.().catch(()=>{})))
- probeCam.update(R,S);water.visible=true;tiger.visible=true
+ probeCam.update(R,S);
+ try{let pmrem=new T.PMREMGenerator(R);pmrem.compileCubemapShader();S.environment=pmrem.fromCubemap(env.texture).texture;S.environmentIntensity=.52;pmrem.dispose()}catch{}
+ water.visible=true;tiger.visible=true
  groom(feet[0]);layers();$('roam').disabled=false;$('tourBtn').disabled=false;$('inspect').disabled=false;$('solo').disabled=false;resize();frame(performance.now());$('start').disabled=$('film').disabled=false;$('start').textContent='Play versus  →'
 }
 let wheels=[]
@@ -1175,9 +1231,11 @@ onkeydown=e=>{if(touring){if(e.code==='Escape')closeTour();if(e.code==='ArrowRig
  if(!duel&&explore&&e.code==='KeyN')selectLocation(selected+1)
  keys[e.code]=1
  let pond=Math.hypot(pos.x+14,(pos.z+10)*1.04)
- if(duel&&e.code==='Space'&&time<dashEnd)return
- if(e.code==='Space'&&time-jump>1.05&&time-voice>2&&pond>5){
- if(energy>=15&&!winded){jump=time;resting=false;energy-=15}else notice('Rest to recover stamina')}
+ if(e.code==='Space'){
+  if(time-jump>.72&&pond>5)tigerJumpBuf=time+.16
+  if(time-jump>1.05&&time-voice>2&&pond>5){
+   if(energy>=15&&!winded){jump=time;tigerJumpBuf=-10;resting=false;energy-=15;if(duel&&time<dashEnd)speed=Math.max(speed,8.8)}else notice('Rest to recover stamina')}
+ }
  if(['KeyR','KeyG'].includes(e.code)&&time-voice>2&&time-jump>.85&&pond>4.9&&Math.abs(speed)<.35){
  resting=false;snarl=e.code==='KeyG';voice=time;motions.Howl.reset().play();if(!muted)sound(snarl)}
  if(e.code==='KeyX'&&time-jump>.85&&pond>4.9&&Math.abs(speed)<.35){resting=!resting;voice=-10}
@@ -1372,26 +1430,37 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  let aim=Math.atan2(x-pos.x,z-pos.z),dist=Math.hypot(x-pos.x,z-pos.z)
  jam=false
  
+ let prevHeadingTick=heading
  const ticks=Math.ceil(dt*90)
  for(let j=0;j<ticks;j++){
  let prev=heading,ox=pos.x,oz=pos.z,d=dt/ticks
  let age=time-dt+j*d-jump,aloft=age>=0&&age<.85
+ // Execute buffered jump immediately on touchdown for snappy Free Fire agility
+ if(!aloft&&tigerJumpBuf>=time-dt+j*d&&time-dt+j*d-jump>1.0&&energy>=15&&!winded&&Math.hypot(ox+14,(oz+10)*1.04)>5){
+  jump=time-dt+j*d;tigerJumpBuf=-10;resting=false;energy-=15;age=0;aloft=true
+  if(duel&&time<dashEnd)speed=Math.max(speed,8.8)
+ }
  let wet=Math.hypot(ox+14,(oz+10)*1.04)<4.4
  let burst=duel&&time-dt+j*d<dashEnd&&!aloft&&!wet&&!keys.KeyC&&!keys.KeyS
+ let sedated=duel&&time-dt+j*d<tigerSlowUntil
  let sprint=!auto&&!aloft&&!wet&&!keys.KeyS&&keys.KeyW&&(keys.ShiftLeft||keys.ShiftRight)&&!keys.KeyC&&!winded
  if(auto){
  dist=Math.hypot(x-ox,z-oz);aim=Math.atan2(x-ox,z-oz)
  heading+=T.MathUtils.clamp(wrap(aim-heading),-d*2,d*2)
  speed=Math.min(1.75,Math.max(0,dist-.4))*Math.max(0,Math.cos(heading-aim))
- }else if(!aloft){
- const grip=wet?.62:(trail(ox,oz)?1:.87)*(1-.24*wetness.value)
+ }else{
+ const grip=(wet?.66:(trail(ox,oz)?1.05:.92))*(1-.20*wetness.value)
  const turn=(keys.KeyA||0)-(keys.KeyD||0)
- heading+=turn*d*Math.min(2.35,10.5/Math.max(1,Math.abs(speed)))*Math.sqrt(grip)
- const dir=(burst||keys.KeyW?1:0)-(keys.KeyS||0)
- const targetSpeed=dir*(dir<0?(wet?1:1.6):wet?1.35:keys.KeyC?1:burst?9.3:sprint?(turn?5.8:8):winded?2.1:keys.KeyE?4.6:2.4)
- const braking=speed*targetSpeed<0||Math.abs(targetSpeed)<Math.abs(speed)
- const impulse=d*(wet&&Math.abs(speed)>1.4?18:grip*(braking?16:burst?29:11))
- speed+=T.MathUtils.clamp(targetSpeed-speed,-impulse,impulse)
+ const turnRate=aloft?.95:Math.min(2.65,11.8/Math.max(1,Math.abs(speed)))*Math.sqrt(grip)
+ heading+=turn*d*turnRate
+ if(!aloft){
+  const dir=(burst||keys.KeyW?1:0)-(keys.KeyS||0)
+  let targetSpeed=dir*(dir<0?(wet?1.1:1.8):wet?1.45:keys.KeyC?1.15:burst?9.8:sprint?(turn?6.4:8.4):winded?2.2:keys.KeyE?4.8:2.6)
+  if(sedated)targetSpeed*=.68
+  const braking=speed*targetSpeed<0||Math.abs(targetSpeed)<Math.abs(speed)
+  const impulse=d*(wet&&Math.abs(speed)>1.4?18:grip*(braking?19:burst?34:14))
+  speed+=T.MathUtils.clamp(targetSpeed-speed,-impulse,impulse)
+ }
  }
  if(!fits(ox,oz,heading)){
  let changed=false
@@ -1440,9 +1509,20 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  }
  mix.update(dt)
  let elevation=(air?4.905*leap*(.85-leap):0)-.7*T.MathUtils.smoothstep(5-pond,0,1.4)+(swim?.024*Math.sin(time*5):0)
- let bodyPitch=air?-.19*Math.sin(leap/.85*2*pi):swim?-.14:0
+ let bodyPitch=air?-.22*Math.sin(leap/.85*2*pi):swim?-.14:0
+ const turnDelta=dt>0?wrap(heading-prevHeadingTick)/dt:0
+ tigerTurnLean=T.MathUtils.damp(tigerTurnLean,T.MathUtils.clamp(-turnDelta*Math.min(1,Math.abs(speed)/5)*.11,-.22,.22),10,dt)
  body.rotation.x=T.MathUtils.damp(body.rotation.x,bodyPitch,14,dt)
+ body.rotation.z=tigerTurnLean
  body.scale.y=T.MathUtils.damp(body.scale.y,(crouch?.77:alert?.96:1)+.009*Math.sin(time*(alert?6:3)),10,dt)
+ // Landing dip & paw dust/water splash VFX
+ if(wasTigerAir&&!air){tigerLandDip=.16;spawnBurst(new V(pos.x,.08,pos.z),pond<4.6?'water':'dirt')}
+ wasTigerAir=air;tigerLandDip*=Math.exp(-11*dt)
+ puffClock+=dt
+ if(!air&&Math.abs(speed)>3.4&&puffClock>(time<dashEnd?.045:.11)){
+  puffClock=0
+  spawnPuff(pos.x-Math.sin(heading)*.5+(Math.random()-.5)*.35,.07,pos.z-Math.cos(heading)*.5+(Math.random()-.5)*.35,(Math.random()-.5)*.7,.6+Math.random()*.5,(Math.random()-.5)*.7,pond<4.6?0xcaf5ff:0xbca47d,time<dashEnd?.68:.44,.38,2.4,pond<4.6?5:0,2.5)
+ }
   ground(elevation)
  if(i===7&&!waterDone){
  waterTime=drink&&dist<3.3&&(auto||linked)?waterTime+Math.min(dt,.25):0
@@ -1509,13 +1589,20 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  if(explore)conditions(night,dt)
  let f=new V(Math.sin(heading),0,Math.cos(heading))
  let rear=duel&&keys.Tab;tiger.visible=!eye||!!rear
- if(eye&&!rear){C.position.copy(pos).addScaledVector(f,1.25);C.position.y=(resting?.53:drink?.64:1.09*body.scale.y)+body.position.y+.035*Math.sin(time*9)*Math.min(1,Math.abs(speed));C.lookAt(pos.clone().addScaledVector(f,10).add(new V(0,.74,0)))}
+ // Dynamic tiger FOV punch on sprint/dash + dart-hit camera shake
+ tigerShake*=Math.exp(-11*dt)
+ const shakeX=tigerShake>.01?(Math.random()-.5)*tigerShake*.16:0
+ const shakeY=tigerShake>.01?(Math.random()-.5)*tigerShake*.12:0
+ const desiredTigerFov=duel?(time<dashEnd?70:Math.abs(speed)>5.2?64:58):58
+ tigerFov=T.MathUtils.damp(tigerFov,desiredTigerFov,9,dt)
+ if(Math.abs(C.fov-tigerFov)>.05){C.fov=tigerFov;C.updateProjectionMatrix()}
+ if(eye&&!rear){C.position.copy(pos).addScaledVector(f,1.25);C.position.y=(resting?.53:drink?.64:1.09*body.scale.y)+body.position.y+.035*Math.sin(time*9)*Math.min(1,Math.abs(speed))-tigerLandDip*.5+shakeY;C.lookAt(pos.clone().addScaledVector(f,10).add(new V(shakeX,.74+shakeY,0)))}
  else{if(!drag&&!photograph)orbit*=Math.exp(-dt*1.8)
  angle+=wrap(heading-angle)*(1-Math.exp(-dt*15))
  let a=angle+(rear?pi:auto?1.12*Math.sin(time*.33):orbit+.15),radius=auto?3.85:zoom
  for(let [x,z] of trees){let dx=pos.x-x,dz=pos.z-z,k=dx*Math.sin(a)+dz*Math.cos(a);if(k>1&&k<radius+.4&&Math.abs(dx*Math.cos(a)-dz*Math.sin(a))<.47)radius=Math.min(radius,Math.max(1.55,k-.48))}
  if(!photograph&&!drag)pitch*=Math.exp(-dt*2)
- C.position.set(pos.x-radius*Math.cos(pitch)*Math.sin(a),auto?1.1+1.05*u:Math.max(.24,1.23+radius*.116+body.position.y*.47+Math.sin(pitch)*radius),pos.z-radius*Math.cos(pitch)*Math.cos(a));C.lookAt(pos.clone().addScaledVector(f,photograph?0:auto?.23:.52).add(new V(0,.81+body.position.y*.46,0)))}
+ C.position.set(pos.x-radius*Math.cos(pitch)*Math.sin(a)+shakeX,auto?1.1+1.05*u:Math.max(.24,1.23+radius*.116+body.position.y*.47+Math.sin(pitch)*radius-tigerLandDip+shakeY),pos.z-radius*Math.cos(pitch)*Math.cos(a));C.lookAt(pos.clone().addScaledVector(f,photograph?0:auto?.23:.52).add(new V(0,.81+body.position.y*.46,0)))}
  clipCamera()
  }else{
  if(idx!==8){for(let f of flock)f.bird.visible=false;sparks.visible=false;sun.color.set(0xffdfae);S.fog.density=.022;for(let a of lamps)a.intensity=3;$('toast').hidden=true;rail.visible=false;drone.visible=false;body.position.y=body.rotation.x=0;body.scale.y=1;idx=8;target.visible=guide.visible=false;tiger.visible=true;heading=pi;pos.set(-8.52,0,-9);ground();$('chapter').textContent='Back into care';$('day').textContent='13 DEC   /   EARLY MORNING';$('story').textContent='Teams secure T37 near water and return him to the rescue centre.';$('foot').hidden=true;$('status').textContent='Recovery complete';$('order').textContent='Transport to veterinary care';$('score').textContent=links+' / 8 coordinated arrivals';mark=null}
@@ -1528,6 +1615,7 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  else{C.position.set(1.85,1.26,29.9+t*.086);C.lookAt(0,1.45,truck.position.z);ctx.drawImage(mapBase.canvas,0,0);dot(ctx,0,truck.position.z,11,'#8de9d1')}
  }
  }
+ tickVfx(dt)
  eleMix?.update(dt);fieldActivity(now*.001)
  water.material.uniforms.clock.value=live?time:now*.001;let t0=(live?time*.2:now*.0002)
  dust.rotation.y=t0*.07;dust.position.y=Math.sin(t0)*.35
@@ -1620,38 +1708,51 @@ let dustGeo=new T.BufferGeometry(),points3=[]
 for(let j=0;j<4800;j++)points3.push(rand()*78-39,rand()*6,rand()*78-39)
 dustGeo.setAttribute('position',new T.Float32BufferAttribute(points3,3))
 let dust=new T.Points(dustGeo,new T.PointsMaterial({color:0xffdf9a,size:.018,transparent:true,opacity:.55,depthWrite:false}));S.add(dust)
-// One depth-aware finishing pass. Performance mode uses the direct renderer.
+// One depth-aware finishing pass (supports both full-screen and split-screen cleanly).
 const postScene=new T.Scene(),postCam=new T.OrthographicCamera(-1,1,1,-1,0,1)
 let targetFrame=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),samples:2,type:T.HalfFloatType})
+let splitTarget=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),samples:0,type:T.HalfFloatType})
 let fx=new T.ShaderMaterial({depthTest:false,depthWrite:false,
- uniforms:{source:{value:targetFrame.texture},depthMap:{value:targetFrame.depthTexture},pixel:{value:new T.Vector2()},limits:{value:new T.Vector2()},radius:{value:0}},
+ uniforms:{source:{value:targetFrame.texture},depthMap:{value:targetFrame.depthTexture},pixel:{value:new T.Vector2()},limits:{value:new T.Vector2()},radius:{value:0},splitMode:{value:0}},
  vertexShader:`varying vec2 uvp;void main(){uvp=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`
- uniform sampler2D source,depthMap;uniform vec2 pixel,limits;uniform float radius;varying vec2 uvp;
- float depthAt(vec2 uv){float d=texture2D(depthMap,uv).x;return limits.x*limits.y/(limits.y-d*(limits.y-limits.x));}
+ uniform sampler2D source,depthMap;uniform vec2 pixel,limits;uniform float radius,splitMode;varying vec2 uvp;
+ float depthAt(vec2 uv){
+  if(splitMode>.5){float halfEdge=step(.5,uvp.x);uv.x=clamp(uv.x,halfEdge*.5+.002,halfEdge*.5+.498);}
+  float d=texture2D(depthMap,uv).x;return limits.x*limits.y/(limits.y-d*(limits.y-limits.x));
+ }
+ vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
  void main(){
  vec3 color=texture2D(source,uvp).rgb;
  float depth=depthAt(uvp);
  float occ=0.;
- if(depth<28.){
+ if(depth<34.){
  vec2 rot=vec2(.83,.5578);
- float stepSize=clamp(radius/depth,2.,28.);
+ float stepSize=clamp(radius/depth,2.,26.);
  for(int j=0;j<8;j++){
  vec2 shift=rot*pixel*(stepSize*(.24+.092*float(j)));
  float a=depth-depthAt(uvp+shift),b=depth-depthAt(uvp-shift);
  vec2 w=vec2(a,b);
  vec2 margin=vec2(.006+.003*depth);
- vec2 shade=smoothstep(margin,margin+.07,w)*(1.-smoothstep(vec2(.17),vec2(.53),w));
- occ+=max(0.,shade.x+shade.y-.44);
+ vec2 shade=smoothstep(margin,margin+.07,w)*(1.-smoothstep(vec2(.17),vec2(.56),w));
+ occ+=max(0.,shade.x+shade.y-.42);
  rot=mat2(-.7374,.6755,-.6755,-.7374)*rot;
  }
- color*=1.-.046*occ*(1.-smoothstep(12.,28.,depth));
+ color*=1.-.068*occ*(1.-smoothstep(14.,34.,depth));
  }
+ // Subtle highlight bloom lift
+ vec3 hi=max(vec3(0.),color-vec3(.92));
+ vec3 blur=(max(vec3(0.),texture2D(source,uvp+pixel*vec2(3.,0.)).rgb-vec3(.92))+max(vec3(0.),texture2D(source,uvp-pixel*vec2(3.,0.)).rgb-vec3(.92))+max(vec3(0.),texture2D(source,uvp+pixel*vec2(0.,3.)).rgb-vec3(.92))+max(vec3(0.),texture2D(source,uvp-pixel*vec2(0.,3.)).rgb-vec3(.92)))*.25;
+ color+=(hi*.18+blur*.22);
+ // Crisp split-tone contrast + ACES filmic look
  float lum=dot(color,vec3(.2126,.7152,.0722));
- color=mix(vec3(lum),color,1.07);
- color*=mix(vec3(.93,.996,1.04),vec3(1.06,1.012,.969),smoothstep(.045,.52,lum));
- color=max(color,vec3(0.))*1.065;
- color=min(color,vec3(.68))+.32*(1.-exp(-max(color-.68,vec3(0.))/.32));
+ color=mix(vec3(lum),color,1.12);
+ color*=mix(vec3(.93,.985,1.035),vec3(1.06,1.015,.96),smoothstep(.05,.55,lum));
+ color=aces(max(color,vec3(0.))*1.04);
+ // Subtle per-viewport edge vignette
+ vec2 vuv=splitMode>.5?vec2(fract(uvp.x*2.),uvp.y):uvp;
+ float vig=smoothstep(.92,.36,length((vuv-.5)*vec2(1.05,1.15)));
+ color*=mix(.84,1.,vig);
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
  }`})
@@ -1661,9 +1762,66 @@ function drawWorld(){
  if(+$('quality').value<1){R.render(S,C);return}
  R.getDrawingBufferSize(viewportSize)
  if(targetFrame.width!==viewportSize.x||targetFrame.height!==viewportSize.y)targetFrame.setSize(viewportSize.x,viewportSize.y)
+ fx.uniforms.source.value=targetFrame.texture;fx.uniforms.depthMap.value=targetFrame.depthTexture
  fx.uniforms.pixel.value.set(1/viewportSize.x,1/viewportSize.y)
- fx.uniforms.limits.value.set(C.near,C.far);fx.uniforms.radius.value=viewportSize.y*.115
+ fx.uniforms.limits.value.set(C.near,C.far);fx.uniforms.radius.value=viewportSize.y*.115;fx.uniforms.splitMode.value=0
  R.setRenderTarget(targetFrame);R.render(S,C);R.setRenderTarget(null);R.render(postScene,postCam)
+}
+// Reusable VFX pools: glowing dart tracers, impact bursts, and dust/splash puffs.
+const vfxPuffs=[],vfxTracers=[]
+const puffGeo=new T.IcosahedronGeometry(.09,1)
+for(let i=0;i<64;i++){
+ let mat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false})
+ let m=mesh(puffGeo,mat);m.visible=false
+ vfxPuffs.push({m,vel:new V(),life:0,max:1,grow:1,grav:0,drag:0})
+}
+let puffCursor=0
+function spawnPuff(x,y,z,vx,vy,vz,col,scale=.5,max=.45,grow=2.2,grav=0,drag=2.5){
+ let p=vfxPuffs[puffCursor++%vfxPuffs.length]
+ p.m.visible=true;p.m.position.set(x,y,z);p.m.scale.setScalar(scale)
+ p.m.material.color.setHex(col);p.m.material.opacity=.92
+ p.vel.set(vx,vy,vz);p.life=max;p.max=max;p.grow=grow;p.grav=grav;p.drag=drag
+}
+function spawnBurst(pt,kind){
+ const n=kind==='head'?16:kind==='body'?11:kind==='water'?12:7
+ for(let i=0;i<n;i++){
+  let a=Math.random()*pi*2,spd=(kind==='head'?2.6:1.7)+Math.random()*2.5
+  let vy=(kind==='water'?2.8:kind==='head'?1.6:.8)+Math.random()*2.2
+  let col=kind==='head'?(i%2?0xffd54a:0xff3b28):kind==='body'?(i%2?0xffa43b:0x66ffe0):kind==='water'?0xcff8ff:0xc9b48a
+  spawnPuff(pt.x,pt.y,pt.z,Math.cos(a)*spd,vy,Math.sin(a)*spd,col,kind==='head'?.65:.45,kind==='head'?.5:.38,kind==='water'?1.8:2.6,kind==='water'?8:3.5,3)
+ }
+}
+const dartGeo=new T.CylinderGeometry(.012,.012,1,6);dartGeo.rotateX(pi/2)
+function spawnTracer(from,to,col=0x78ffe0){
+ let mat=new T.MeshBasicMaterial({color:col,transparent:true,opacity:.95,depthWrite:false})
+ let m=mesh(dartGeo,mat)
+ let dir=to.clone().sub(from),len=dir.length();if(len<.05)len=.05
+ m.position.copy(from).lerp(to,.5);m.lookAt(to)
+ m.scale.set(1.2,1.2,Math.min(len,4.2))
+ vfxTracers.push({m,from:from.clone(),to:to.clone(),dir:dir.normalize(),len,t:0,dur:Math.max(.08,Math.min(.22,len/120))})
+}
+function tickVfx(dt){
+ for(let i=vfxTracers.length-1;i>=0;i--){
+  let tr=vfxTracers[i];tr.t+=dt
+  let f=tr.t/tr.dur
+  if(f>=1){S.remove(tr.m);tr.m.material.dispose();vfxTracers.splice(i,1);continue}
+  let head=Math.min(1,f*1.35),tail=Math.max(0,head-.38)
+  let p0=tr.from.clone().lerp(tr.to,tail),p1=tr.from.clone().lerp(tr.to,head)
+  tr.m.position.copy(p0).lerp(p1,.5);tr.m.lookAt(p1)
+  tr.m.scale.set(1-f*.5,1-f*.5,Math.max(.25,p0.distanceTo(p1)))
+  tr.m.material.opacity=(1-f)*1.05
+ }
+ for(let p of vfxPuffs){
+  if(p.life<=0)continue
+  p.life-=dt
+  if(p.life<=0){p.m.visible=false;continue}
+  let k=p.life/p.max
+  p.vel.y-=p.grav*dt
+  p.vel.multiplyScalar(Math.exp(-p.drag*dt))
+  p.m.position.addScaledVector(p.vel,dt)
+  p.m.scale.multiplyScalar(1+p.grow*dt)
+  p.m.material.opacity=k*.86
+ }
 }
 let concealed=false,coverTime=0,locksBroken=0,runPower=100,charging=false,exhausted=false,readyAt=0
 function coverTick(under,dt){
@@ -1680,7 +1838,7 @@ function searchPrints(){
  if(!best){say('No recent tracks nearby');return}
  ping.copy(best.position);tagUntil=time+3;say('Print found · '+Math.ceil(time-best.userData.at)+'s old')
 }
-let duel=false,resolved='',finishAt=0,hp=100,shots=0,reloadAt=0,scope=false,pan=.225,tilt=-.075,dragLook=false,scannerAt=0,flightAt=0,tagUntil=0,signal='',signalEnd=0
+let duel=false,resolved='',finishAt=0,hp=100,shots=0,hits=0,headshots=0,reloadAt=0,scope=false,pan=.225,tilt=-.075,dragLook=false,scannerAt=0,flightAt=0,tagUntil=0,signal='',signalEnd=0
 const rangerCam=new T.PerspectiveCamera(65,1,.04,240),ranger=new V(0,0,5),ping=new V(),castDart=new T.Raycaster(),weapon=new T.Group()
 let officer,bootShadow
 function say(s,d=1.6){signal=s;signalEnd=time+d}
@@ -1754,8 +1912,96 @@ window.addEventListener('keydown',e=>{if(duel&&!paused&&e.code==='KeyH')precisio
 window.addEventListener('keyup',e=>{if(e.code==='KeyH')precision(false)})
 let scopeGain=1
 $('zoomGain').oninput=e=>{scopeGain=+e.target.value;$('zoomValue').textContent=scopeGain.toFixed(1)+'×'}
+let bloom=0,recoilPitch=0,recoilYaw=0,weaponKick=0,weaponRoll=0,aimTarget='none',muzzleTime=0,reloadWasActive=false
+let rangerVel=new V(),rangerVy=0,rangerAir=false,rangerCrouch=0,landDip=0,tigerShake=0,tigerSlowUntil=-10,tigerFlashUntil=-10,tigerJumpBuf=-10,tigerTurnLean=0,tigerLandDip=0,wasTigerAir=false,tigerFov=58,puffClock=0
+let boltHandle,vialMat,muzzleTip,muzzleFlash,muzzleLight,bobPhase=0,prevTigerPos=new V()
+function getSpread(){
+ const spd=Math.hypot(rangerVel.x,rangerVel.z)
+ let base=rangerAir?.064:charging?.048:spd>.35?(keys.KeyB?(scope?.0022:.007):(scope?.0085:.022)):(scope?.0006:keys.KeyB?.0012:.0038)
+ if(fineAim)base*=.52
+ if(keys.KeyB&&!rangerAir)base*=.62
+ return base+bloom
+}
+function getStanceLabel(){
+ if(rangerAir)return ['AIRBORNE','loose']
+ if(charging)return ['SPRINT','loose']
+ const spd=Math.hypot(rangerVel.x,rangerVel.z)
+ if(keys.KeyB&&spd<.35)return [scope?'CROUCH · LASER':'CROUCH · STEADY','tight']
+ if(spd<.35)return [scope?'SCOPED · LASER':fineAim?'HOLD · STEADY':'STEADY','tight']
+ if(keys.KeyB)return ['STEALTH WALK','']
+ return [scope?'STRAFE ADS':'MOVING','loose']
+}
+function buildRifle(){
+ const gunMat=new T.MeshStandardMaterial({color:0x2b3634,metalness:.74,roughness:.30})
+ const tanMat=new T.MeshStandardMaterial({color:0x786847,metalness:.14,roughness:.62})
+ const steelMat=new T.MeshStandardMaterial({color:0xa3b0ad,metalness:.88,roughness:.22})
+ const rubberMat=new T.MeshStandardMaterial({color:0x171c1b,metalness:.06,roughness:.85})
+ const opticGlass=new T.MeshStandardMaterial({color:0x2ee6b8,emissive:0x18a382,emissiveIntensity:.75,metalness:.2,roughness:.08,transparent:true,opacity:.86})
+ vialMat=new T.MeshStandardMaterial({color:0x5cffdd,emissive:0x22d9b4,emissiveIntensity:.85,roughness:.16,metalness:.12})
+ // Upper/lower machined receiver
+ rounded(weapon,gunMat,0,0,-.02,.082,.092,.36,.014)
+ rounded(weapon,tanMat,0,-.028,.16,.076,.086,.26,.016) // buttstock / chassis
+ rounded(weapon,rubberMat,0,-.03,.30,.078,.098,.032,.01) // recoil pad
+ rounded(weapon,tanMat,0,.024,.18,.056,.038,.14,.012) // cheek rest
+ // Pistol grip & angled foregrip
+ rounded(weapon,rubberMat,0,-.092,.095,.046,.11,.056,.01).rotation.x=.32
+ rounded(weapon,rubberMat,0,-.075,-.23,.038,.09,.044,.01).rotation.x=-.22
+ // Vented handguard shroud
+ rounded(weapon,tanMat,0,-.006,-.29,.068,.066,.27,.012)
+ for(let i=0;i<4;i++)rounded(weapon,gunMat,0,.008,-.20-i*.055,.074,.018,.026,.004)
+ // Top Picatinny rail + notches
+ rounded(weapon,gunMat,0,.049,-.11,.034,.016,.44,.004)
+ for(let i=0;i<10;i++)rounded(weapon,steelMat,0,.059,.08-i*.042,.038,.006,.018,.002)
+ // Heavy fluted barrel & orange rescue muzzle suppressor
+ beam(weapon,steelMat,[0,.002,-.39],[0,.002,-.74],.019,.017)
+ beam(weapon,gunMat,[0,.002,-.56],[0,.002,-.72],.028,.026)
+ beam(weapon,0xff9a2e,[0,.002,-.66],[0,.002,-.70],.031,.031)
+ beam(weapon,steelMat,[0,.002,-.72],[0,.002,-.755],.024,.021)
+ // Side-mounted tranquilizer pressure vial
+ beam(weapon,vialMat,[-.049,-.002,-.15],[-.049,-.002,-.31],.016,.016)
+ for(let z of [-.15,-.31])beam(weapon,steelMat,[-.049,-.002,z+.012],[-.049,-.002,z-.012],.019,.019)
+ // Tactical ACOG / holographic marksman scope
+ rounded(weapon,gunMat,0,.091,-.03,.058,.058,.23,.014)
+ beam(weapon,gunMat,[0,.091,-.11],[0,.091,-.17],.036,.033)
+ beam(weapon,rubberMat,[0,.091,.065],[0,.091,.105],.031,.033)
+ shape(weapon,cylinder,opticGlass,0,.091,.095,.024,.006,.024).rotation.x=pi/2
+ rounded(weapon,steelMat,0,.124,-.03,.026,.018,.026,.006) // elevation turret
+ rounded(weapon,steelMat,.034,.091,-.03,.018,.024,.024,.006) // windage turret
+ // Animated bolt handle
+ boltHandle=new T.Group();weapon.add(boltHandle);boltHandle.position.set(.046,.012,.04)
+ beam(boltHandle,steelMat,[0,0,0],[.038,-.008,0],.008,.006)
+ shape(boltHandle,sphere,rubberMat,.042,-.01,0,.014,.014,.014)
+ // Muzzle flash cone + light
+ muzzleTip=new T.Object3D();muzzleTip.position.set(0,.002,-.77);weapon.add(muzzleTip)
+ muzzleFlash=mesh(new T.ConeGeometry(.095,.28,8),new T.MeshBasicMaterial({color:0xa8fff0,transparent:true,opacity:0,depthWrite:false}),0,.002,-.89,weapon)
+ muzzleFlash.rotation.x=-pi/2;muzzleFlash.visible=false
+ muzzleLight=new T.PointLight(0x88ffe8,0,6,2);muzzleLight.position.set(0,.02,-.84);weapon.add(muzzleLight)
+ weapon.rotation.set(.04,.08,0);weapon.position.set(.18,-.18,-.38)
+}
+const headProbe=new V(),bodyProbe=new V(),camDir=new V(),toTarget=new V()
+function checkAimLock(){
+ if(!duel||!headBone||!body||resolved||paused){aimTarget='none';return}
+ headBone.getWorldPosition(headProbe)
+ // Offset slightly forward along head direction toward snout center
+ headProbe.y+=.04
+ bodyProbe.set(pos.x,.72,pos.z)
+ rangerCam.getWorldDirection(camDir)
+ const checkSphere=(center,r)=>{
+  toTarget.copy(center).sub(rangerCam.position)
+  const dist=toTarget.length();if(dist>34||dist<.5)return false
+  const proj=toTarget.dot(camDir);if(proj<=0)return false
+  return toTarget.lengthSq()-proj*proj<=r*r
+ }
+ if(checkSphere(headProbe,.36))aimTarget='head'
+ else if(checkSphere(bodyProbe,.68))aimTarget='body'
+ else aimTarget='none'
+ const el=$('aim')
+ el.classList.toggle('on-head',aimTarget==='head')
+ el.classList.toggle('on-target',aimTarget==='body')
+}
 function mouseAim(e){
- const sensitivity=.00215*aimScale*(scope?scopeGain:1)*(fineAim?.38:1)*Math.tan(rangerCam.fov*pi/360)/Math.tan(65*pi/360)
+ const sticky=aimTarget==='head'?.68:aimTarget==='body'?.80:1
+ const sensitivity=.00215*aimScale*(scope?scopeGain:1)*(fineAim?.38:1)*sticky*Math.tan(rangerCam.fov*pi/360)/Math.tan(65*pi/360)
  pan-=e.movementX*sensitivity
  tilt=T.MathUtils.clamp(tilt-e.movementY*sensitivity,-1.1,1.1)
 }
@@ -1788,11 +2034,7 @@ function launchMatch(){
  beam(officer,0x353832,[0,1.29,.55],[0,1.29,1.04],.042)
  beam(officer,0xff9c38,[0,1.29,.95],[0,1.29,1.01],.047)
  S.add(rangerCam);rangerCam.add(weapon)
- rounded(weapon,0x333e36,0,0,0,.094,.11,.36)
- rounded(weapon,0xc07b33,0,-.03,.09,.088,.088,.29)
- for(let [z,end,r,c] of [[-.15,-.64,.029,0x303c3b],[-.54,-.6,.033,0xffac32],[.09,-.15,.037,0x171f22],[.095,.11,.031,0x478285]]){
- let y=z>0?.081:0;beam(weapon,c,[0,y,z],[0,y,end],r)}
- weapon.rotation.set(.11,.16,0);weapon.position.set(.16,-.19,-.39)
+ buildRifle()
  $('pause').querySelector('h2').textContent='Survive or rescue'
  $('pause').querySelectorAll('p').forEach((p,i)=>p.textContent=$('instructions').children[i].textContent)
  limit=+$('quality').value;ratio=Math.min(limit,1,Math.max(.62,Math.sqrt(2100000/(innerWidth*innerHeight))))
@@ -1814,28 +2056,84 @@ function tool(k){
  }
  if(k==='Enter'||k==='NumpadEnter')shoot()
 }
+function showDamagePop(text,isHead){
+ const el=$('dmgPop');if(!el)return
+ el.textContent=text;el.classList.toggle('head',isHead)
+ el.animate([{opacity:1,transform:'translate(-50%,-50%) scale('+(isHead?1.35:1.12)+')'},{opacity:1,transform:'translate(-50%,-135%) scale(1)'},{opacity:0,transform:'translate(-50%,-220%) scale(.92)'}],{duration:isHead?820:620,easing:'cubic-bezier(.16,1,.3,1)'})
+}
 function shoot(e){
  if(e&&!locked()&&!dragLook&&e.clientX<innerWidth/2)return
  if(!duel||idx<0||paused||resolved||done||time<reloadAt||time>=180)return
- if(charging||time<readyAt){say('Slow down to fire',.35);return}
- reloadAt=time+3;shots++;cue(170)
- rangerCam.rotation.set(tilt,pan+pi,0,"YXZ");rangerCam.updateMatrixWorld();tiger.updateMatrixWorld(true)
+ // Free Fire responsive firing: clicking while sprinting snaps out of sprint instead of ignoring input!
+ const wasCharging=charging
+ if(charging){charging=false;keys.KeyN=0;readyAt=time+.12}
+ const spreadRad=getSpread()+(wasCharging?.018:0)
+ reloadAt=time+2.4;shots++;reloadWasActive=true
+ weaponKick=1;muzzleTime=.075
+ bloom=Math.min(.085,bloom+.028)
+ // Punchy vertical recoil + subtle horizontal drift (reduced when crouched/scoped)
+ const recScale=(keys.KeyB?.62:1)*(scope?.72:1)*(fineAim?.75:1)
+ recoilPitch+=.028*recScale
+ recoilYaw+=(Math.random()-.5)*.012*recScale
+ sfxShot(false)
+ rangerCam.rotation.set(tilt+recoilPitch,pan+pi+recoilYaw,0,"YXZ");rangerCam.updateMatrixWorld();tiger.updateMatrixWorld(true)
  let point=e&&!locked()&&!dragLook?{x:e.clientX*4/innerWidth-3,y:1-2*e.clientY/innerHeight}:{x:0,y:0}
- castDart.setFromCamera(point,rangerCam);castDart.far=32
+ // Apply Free Fire movement inaccuracy bloom (near 0 when standing still / scoped!)
+ if(spreadRad>.0012){
+  const ang=Math.random()*pi*2,mag=Math.sqrt(Math.random())*spreadRad
+  const ndcScale=1/Math.tan(rangerCam.fov*pi/360)
+  point={x:point.x+Math.cos(ang)*mag*ndcScale/rangerCam.aspect,y:point.y+Math.sin(ang)*mag*ndcScale}
+ }
+ castDart.setFromCamera(point,rangerCam);castDart.far=34
+ const muzzleWorld=new V()
+ if(muzzleTip&&!scope)muzzleTip.getWorldPosition(muzzleWorld)
+ else muzzleWorld.copy(rangerCam.position).add(new V(0,-.08,0))
  // Refresh bounds for the current skeletal pose before triangle testing.
- // Conservative local bounds avoid a second skinning pass per shot.
  for(const m of feet){if(!m.boundingSphere)m.computeBoundingSphere()
  if(!m.userData.wide){m.boundingSphere.radius*=3;m.userData.wide=true}}
  let hit=castDart.intersectObjects(feet,false)[0]
- if(!hit){say('Miss · reloading');return}
+ if(!hit){
+  // Check if shot hits ground or obstacle for tracer + impact puff
+  const endPt=new V();let blockedPt=null,hitWater=false
+  for(let t=.25;t<34;t+=.25){
+   castDart.ray.at(t,endPt)
+   if(endPt.y<=0){endPt.y=.02;hitWater=Math.hypot(endPt.x+14,(endPt.z+10)*1.04)<5;blockedPt=endPt.clone();break}
+   if(blocked(endPt.x,endPt.z,.035)){blockedPt=endPt.clone();break}
+  }
+  const dest=blockedPt||castDart.ray.at(32,new V())
+  spawnTracer(muzzleWorld,dest,0x78ffe0)
+  if(blockedPt)spawnBurst(blockedPt,hitWater?'water':'dirt')
+  say(spreadRad>.018?'Moving shot · wide spread':'Miss · reloading')
+  return
+ }
  let p=new V()
  for(let t=.04;t<hit.distance;t+=.055){
- castDart.ray.at(t,p)
- if(p.y<0||blocked(p.x,p.z,.035)){say('Blocked by cover');return}
+  castDart.ray.at(t,p)
+  if(p.y<0||blocked(p.x,p.z,.035)){
+   spawnTracer(muzzleWorld,p,0x78ffe0);spawnBurst(p,'dirt')
+   say('Blocked by cover');return
+  }
  }
- $('confirmHit').animate([{opacity:1,transform:'scale(1.4)'},{opacity:0,transform:'scale(.9)'}],390)
- hp=Math.max(0,hp-34);say('Direct hit · '+hp+' HP');cue(450,.08)
- $('versus').animate([{boxShadow:'inset 0 0 90px #ec7826'},{boxShadow:'none'}],550)
+ // Headshot detection using Bip01_Head world position (rewarding Free Fire drag-headshots!)
+ let isHead=false
+ if(headBone){
+  headBone.getWorldPosition(headProbe);headProbe.y+=.03
+  if(hit.point.distanceTo(headProbe)<.40)isHead=true
+ }
+ const dmg=isHead?55:34
+ hits++;if(isHead)headshots++
+ spawnTracer(muzzleWorld,hit.point,isHead?0xff5436:0xffc15e)
+ spawnBurst(hit.point,isHead?'head':'body')
+ sfxHit(isHead)
+ const ch=$('confirmHit');ch.classList.toggle('head',isHead)
+ ch.animate([{opacity:1,transform:'scale('+(isHead?1.7:1.4)+')'},{opacity:0,transform:'scale(.88)'}],isHead?460:370)
+ showDamagePop(isHead?'-'+dmg+' HEADSHOT!':'-'+dmg,isHead)
+ hp=Math.max(0,hp-dmg)
+ tigerShake=Math.max(tigerShake,isHead?1.1:.68)
+ tigerSlowUntil=time+(isHead?1.1:.65)
+ tigerFlashUntil=time+(isHead?.52:.32)
+ say((isHead?'HEADSHOT · ':'Direct hit · ')+hp+' HP')
+ const fl=$('tigerFlash');if(fl)fl.animate([{opacity:isHead?.95:.65},{opacity:0}],isHead?540:360)
  if(!hp)finishMatch('Commander')
 }
 function finishMatch(w){
@@ -1849,74 +2147,148 @@ function updateRanger(dt){
  if(time>=180){finishMatch('Tiger');return}
  let turn=(keys.ArrowLeft||0)-(keys.ArrowRight||0),up=(keys.KeyI||0)-(keys.KeyK||0)
  let steering=Math.min(dt,.1)*(fineAim?.38:1)
- pan+=turn*steering*(scope?.6:2.25);tilt=T.MathUtils.clamp(tilt+up*steering*(scope?.28:.8),-1.1,1.1)
+ pan+=turn*steering*(scope?.65:2.35);tilt=T.MathUtils.clamp(tilt+up*steering*(scope?.3:.88),-1.1,1.1)
  let forward=(keys.ArrowUp||0)-(keys.ArrowDown||0),side=(keys.KeyJ||0)-(keys.KeyL||0)
- charging=!!(keys.KeyN&&forward>0&&!keys.KeyB&&!scope&&!exhausted&&runPower>0)
- if(charging)readyAt=time+.28
- let n=Math.ceil(dt*60),d=(charging?6.4:keys.KeyB?1.15:scope?1.8:4.35)*dt/Math.max(n,1)/Math.max(1,Math.hypot(forward,side))
+ const wantCrouch=!!keys.KeyB&&!rangerAir
+ charging=!!(keys.KeyN&&forward>0&&!wantCrouch&&!scope&&!exhausted&&runPower>0&&!rangerAir)
+ if(charging)readyAt=time+.12
+ // Free Fire-style commander jump (. or / key)
+ if((keys.Period||keys.Slash)&&!rangerAir){rangerVy=5.3;rangerAir=true;keys.Period=keys.Slash=0}
+ // Crisp acceleration/deceleration + air control + rain grip factor
+ const wishLen=Math.hypot(forward,side),fx=wishLen?forward/wishLen:0,sx=wishLen?side/wishLen:0
+ const maxSpd=charging?6.6:wantCrouch?2.05:scope?2.2:4.65
+ const wishVx=(fx*Math.sin(pan)-sx*Math.cos(pan))*maxSpd
+ const wishVz=(fx*Math.cos(pan)+sx*Math.sin(pan))*maxSpd
+ const grip=(1-.22*wetness.value)
+ const accel=rangerAir?9:wishLen>0?28*grip:22*grip
+ const blend=1-Math.exp(-accel*dt)
+ rangerVel.x+=(wishVx-rangerVel.x)*blend;rangerVel.z+=(wishVz-rangerVel.z)*blend
  function legal(x,z){for(let k=-.85;k<1.6;k+=.48)if(Math.hypot(pos.x+k*Math.sin(heading)-x,pos.z+k*Math.cos(heading)-z)<.85)return false;return Math.abs(x)<33&&Math.abs(z)<33&&!blocked(x,z,.36)&&Math.hypot(x+14,(z+10)*1.04)>3.8&&Math.hypot(pos.x-x,pos.z-z)>1.25}
+ const n=Math.max(1,Math.ceil(dt*60)),sd=dt/n
  for(let i=0;i<n;i++){
- let x=ranger.x+d*(forward*Math.sin(pan)-side*Math.cos(pan)),z=ranger.z+d*(forward*Math.cos(pan)+side*Math.sin(pan))
- if(legal(x,ranger.z))ranger.x=x
- if(legal(ranger.x,z))ranger.z=z
+  let nx=ranger.x+rangerVel.x*sd,nz=ranger.z+rangerVel.z*sd
+  if(legal(nx,ranger.z))ranger.x=nx;else rangerVel.x=0
+  if(legal(ranger.x,nz))ranger.z=nz;else rangerVel.z=0
  }
+ // Vertical jump physics + landing dip
+ if(rangerAir){
+  ranger.y+=rangerVy*dt;rangerVy-=15.5*dt
+  if(ranger.y<=0){ranger.y=0;rangerVy=0;rangerAir=false;landDip=.14;spawnPuff(ranger.x,.08,ranger.z,0,.4,0,0xbba883,.55,.32,2.8,0,2)}
+ }
+ landDip*=Math.exp(-12*dt)
+ rangerCrouch=T.MathUtils.damp(rangerCrouch,wantCrouch?1:0,14,dt)
+ const moveSpd=Math.hypot(rangerVel.x,rangerVel.z)
  const stride=Math.hypot(ranger.x-officer.position.x,ranger.z-officer.position.z)
- runPower=T.MathUtils.clamp(runPower+dt*(charging?(stride>.001?-25:0):12),0,100)
+ runPower=T.MathUtils.clamp(runPower+dt*(charging?(moveSpd>.4?-24:0):14),0,100)
  if(runPower<=0)exhausted=true
- if(runPower>=30)exhausted=false
- pace=T.MathUtils.damp(pace,dt>0?Math.min(1,stride/dt*.5):0,15,dt)
- stridePhase+=Math.min(.45,stride)*3.7*(forward<0?-1:1)
- officer.position.copy(ranger);officer.position.y=-.046*pace*Math.sin(stridePhase)**2
+ if(runPower>=28)exhausted=false
+ pace=T.MathUtils.damp(pace,Math.min(1,moveSpd/4.5),14,dt)
+ stridePhase+=Math.min(.48,stride)*3.7*(forward<0?-1:1)
+ bobPhase+=dt*(moveSpd>0.3?Math.min(12,moveSpd*2.15):1.5)
+ officer.position.set(ranger.x,ranger.y-.046*pace*Math.sin(stridePhase)**2-.24*rangerCrouch,ranger.z)
  for(let k of [-1,1]){
- let phase=stridePhase+(k>0?pi:0)
- officer.getObjectByName('hip'+k).rotation.x=-.47*pace*Math.sin(phase)
- officer.getObjectByName('shin'+k).rotation.x=.62*pace*Math.max(0,Math.cos(phase))
- officer.getObjectByName('sleeve'+k).rotation.set(-tilt*.62+.054*pace*k*Math.sin(phase),0,0)
+  let phase=stridePhase+(k>0?pi:0)
+  officer.getObjectByName('hip'+k).rotation.x=-.47*pace*Math.sin(phase)
+  officer.getObjectByName('shin'+k).rotation.x=.62*pace*Math.max(0,Math.cos(phase))
+  officer.getObjectByName('sleeve'+k).rotation.set(-tilt*.62+.054*pace*k*Math.sin(phase),0,0)
  }
  officer.rotation.y=pan;bootShadow.position.set(ranger.x,.025,ranger.z)
- rangerCam.position.copy(ranger);rangerCam.position.y=1.59
- rangerCam.rotation.set(tilt,pan+pi,0,'YXZ')
- rangerCam.fov=T.MathUtils.damp(rangerCam.fov,scope?29:65,24,dt);weapon.visible=!scope;weapon.rotation.x=T.MathUtils.damp(weapon.rotation.x,charging?-.52:.11,14,dt);weapon.position.z=-.39+.08*Math.max(0,1-(time-reloadAt+3)*5)
+ // Decay recoil, bloom, muzzle flash, weapon kick
+ recoilPitch*=Math.exp(-10*dt);recoilYaw*=Math.exp(-11*dt)
+ bloom=Math.max(0,bloom-dt*.065)
+ weaponKick*=Math.exp(-13*dt)
+ muzzleTime=Math.max(0,muzzleTime-dt)
+ if(muzzleFlash){muzzleFlash.visible=muzzleTime>0;muzzleFlash.material.opacity=muzzleTime/.075*.9;muzzleFlash.rotation.z+=dt*40}
+ if(muzzleLight)muzzleLight.intensity=muzzleTime>0?6.5*(muzzleTime/.075):0
+ // Reload complete cue + glowing vial + bolt cycle animation
+ const loading=reloadAt>time
+ if(reloadWasActive&&!loading){reloadWasActive=false;sfxReady()}
+ if(vialMat){vialMat.emissiveIntensity=loading?.15+.38*(1-(reloadAt-time)/2.4):.85;vialMat.color.setHex(loading?0xffa842:0x5cffdd)}
+ if(boltHandle){const rprog=loading?Math.max(0,Math.min(1,(reloadAt-time)/2.4)):0;boltHandle.position.z=.04+.065*Math.sin(rprog*pi)}
+ // Dynamic camera: crouch eye height, bob, strafe roll, recoil kick, breathing sway
+ const bobY=moveSpd>.35&&!rangerAir?Math.sin(bobPhase*2)*.024*Math.min(1,moveSpd/4.5):Math.sin(bobPhase)*.004
+ const bobX=moveSpd>.35&&!rangerAir?Math.cos(bobPhase)*.014*Math.min(1,moveSpd/4.5):0
+ const sway=(scope&&!fineAim)?Math.sin(time*1.35)*.0022*(wantCrouch?.35:1):0
+ weaponRoll=T.MathUtils.damp(weaponRoll,-sx*.045*(moveSpd>0.2?1:0),10,dt)
+ rangerCam.position.set(ranger.x+Math.cos(pan)*bobX,ranger.y+1.59-.46*rangerCrouch+bobY-landDip,ranger.z-Math.sin(pan)*bobX)
+ rangerCam.rotation.set(tilt+recoilPitch+sway,pan+pi+recoilYaw,weaponRoll*.55,'YXZ')
+ const targetFov=scope?26:charging?74:66
+ rangerCam.fov=T.MathUtils.damp(rangerCam.fov,targetFov,18,dt)
+ weapon.visible=!scope
+ const adsX=scope?0:.18,adsY=scope?-.11:-.18
+ weapon.position.set(adsX+bobX*.7,adsY+bobY*.65-landDip*.35,-.38+.11*weaponKick)
+ weapon.rotation.set(T.MathUtils.damp(weapon.rotation.x,(charging?-.46:.04)+weaponKick*.24,14,dt),.08-sx*.04,weaponRoll)
+ // Check target lock (red = body, gold = head) and update dynamic 4-prong crosshair spread!
+ checkAimLock()
+ const spreadPx=Math.max(4,Math.min(34,Math.round(getSpread()*560)))
+ $('aim').style.setProperty('--spread',spreadPx+'px')
  let flying=time<flightAt-20&&!concealed
  drone.visible=flying
  if(flying){tagUntil=flightAt-20;ping.copy(pos);drone.position.set(pos.x+2*Math.sin(time),4.2,pos.z+2*Math.cos(time))}
  const cd=t=>t>time?Math.ceil(t-time)+'s':'ready'
- let left=Math.ceil(180-time);$('remain').style.background=left<=10?'#a83520':left<=30?'#80521c':'#102822'
+ let left=Math.ceil(180-time);$('remain').style.background=left<=10?'#a83520':left<=30?'#80521c':'#0c221ee6'
  hudText('remain',Math.floor(left/60)+':'+String(left%60).padStart(2,'0'))
  hudText('vitals',hp+' HP   /   '+Math.floor(energy)+'% stamina')
- $('life').style.width=hp+'%';$('dashMeter').style.width=(100*Math.min(1,energy/24,Math.max(0,(time-dashEnd)/3)))+'%';hudText('evade',concealed?'Concealed · stay low':coverTime>0?'Taking cover…':flying?'Drone overhead · crouch near trees':jam?'Blocked · reverse and turn':winded?'Recovering':resting?'Resting':time<dashEnd?'Dashing':time<dashEnd+3?'Dash '+Math.ceil(dashEnd+3-time)+'s':energy<24||winded?'Dash · recover stamina':Math.hypot(pos.x+14,(pos.z+10)*1.04)<5?'Swimming · reach shore to dash':'Stay awake until 0:00')
+ $('life').style.width=hp+'%';$('dashMeter').style.width=(100*Math.min(1,energy/24,Math.max(0,(time-dashEnd)/3)))+'%';hudText('evade',concealed?'Concealed · stay low':coverTime>0?'Taking cover…':flying?'Drone overhead · crouch near trees':jam?'Blocked · reverse and turn':time<tigerSlowUntil?'Sedative slowing!':winded?'Recovering':resting?'Resting':time<dashEnd?'Dashing':time<dashEnd+3?'Dash '+Math.ceil(dashEnd+3-time)+'s':energy<24||winded?'Dash · recover stamina':Math.hypot(pos.x+14,(pos.z+10)*1.04)<5?'Swimming · reach shore to dash':'Stay awake until 0:00')
  hudText('gear','U  Drone '+cd(flightAt)+'     ·     Y  Tracker '+cd(scannerAt))
- hudText('runStatus',(charging?'Running · ':exhausted?'Recovering · ':'N sprint · ')+Math.floor(runPower)+'%')
- hudText('ammo',charging?'Dart lowered':time<readyAt?'Raising dart…':(scope?'Scope  •  ':'')+(reloadAt>time?'Reload '+(reloadAt-time).toFixed(1)+'s':'Dart ready  ·  32 m'))
+ const [stText,stCls]=getStanceLabel()
+ hudText('runStatus',(charging?'Sprinting · ':wantCrouch?'Crouching · ':exhausted?'Recovering · ':'N sprint · ')+Math.floor(runPower)+'%  ['+stText+']')
+ hudText('ammo',(scope?'Scope  •  ':'')+(loading?'Reload '+(reloadAt-time).toFixed(1)+'s':'Dart ready  ·  34 m'))
  hudText('hitmsg',time<signalEnd?signal:'')
  $('lens').hidden=!scope
- let loading=reloadAt>time
  $('round').hidden=!loading
- if(loading)$('round').style.setProperty('--ready',120*(3-reloadAt+time)+'deg')
+ if(loading)$('round').style.setProperty('--ready',150*(2.4-reloadAt+time)+'deg')
  $('aim').classList.toggle('loading',loading)
  let delta=wrap(Math.atan2(ping.x-ranger.x,ping.z-ranger.z)-pan)
  hudText('bearing',time<tagUntil?(flying?'LIVE · ':'LAST SEEN · ')+(Math.abs(delta)<.09?'Ahead':(delta>0?'◀ Left ':'Right ▶ ')+Math.round(Math.abs(delta)*180/pi)+'°')+'   /   '+Math.round(ping.distanceTo(ranger))+' m':'')
+ // Low-HP tiger pulse + speed lines when dashing/sprinting
+ const lp=$('lowHpPulse');if(lp)lp.style.opacity=hp<=35?String(.28+.24*Math.sin(time*7)):0
+ const sl=$('speedLines');if(sl)sl.style.opacity=(time<dashEnd||Math.abs(speed)>6.8)?'.75':'0'
 }
 function split(){
- let w=Math.floor(innerWidth/2),h=innerHeight
+ let usePost=+$('quality').value>=.95&&ratio>=.78
+ R.getDrawingBufferSize(viewportSize)
+ let lw=innerWidth,lh=innerHeight
+ let pw=usePost?viewportSize.x:lw,ph=usePost?viewportSize.y:lh,half=Math.floor(pw/2)
  R.shadowMap.autoUpdate=false
- R.shadowMap.needsUpdate=time-shadowStamp>=(frameAverage>23?1/24:1/48)
- if(R.shadowMap.needsUpdate)shadowStamp=time
- R.setScissorTest(true)
- function render(cam,x,width){
- cam.aspect=width/h;cam.updateProjectionMatrix()
- for(let o of bushes)o.geometry=cam.position.distanceTo(o.boundingSphere.center)>(cam===rangerCam&&scope?45:27)?lowShrub:shrub
- for(let patch of meadow){
- let d=cam.position.distanceTo(patch.boundingSphere.center)*(cam===rangerCam&&scope?.65:1)
- patch.geometry=d>33?sparse:d>19?medium:grass
+ const wantShadow=time-shadowStamp>=(frameAverage>23?1/24:1/48)
+ if(wantShadow)shadowStamp=time
+ if(usePost){
+  if(splitTarget.width!==pw||splitTarget.height!==ph)splitTarget.setSize(pw,ph)
+  splitTarget.scissorTest=false;splitTarget.viewport.set(0,0,pw,ph);splitTarget.scissor.set(0,0,pw,ph)
+  R.setRenderTarget(splitTarget);R.autoClear=true;R.setScissorTest(false);R.clear(true,true,true)
+ }else{
+  R.setRenderTarget(null);R.setScissorTest(false);R.clear(true,true,true)
  }
- R.setScissor(x,0,width,h);R.setViewport(x,0,width,h);R.render(S,cam)
+ R.autoClear=false
+ function render(cam,x,width,updateShadow){
+  cam.aspect=width/ph;cam.updateProjectionMatrix()
+  for(let o of bushes)o.geometry=cam.position.distanceTo(o.boundingSphere.center)>(cam===rangerCam&&scope?48:29)?lowShrub:shrub
+  for(let patch of meadow){
+   let d=cam.position.distanceTo(patch.boundingSphere.center)*(cam===rangerCam&&scope?.65:1)
+   patch.geometry=d>35?sparse:d>20?medium:grass
+  }
+  R.shadowMap.needsUpdate=updateShadow
+  if(usePost){
+   splitTarget.viewport.set(x,0,width,ph);splitTarget.scissor.set(x,0,width,ph);splitTarget.scissorTest=true
+   R.setRenderTarget(splitTarget)
+  }else{
+   R.setScissorTest(true);R.setScissor(x,0,width,ph);R.setViewport(x,0,width,ph)
+  }
+  R.clearDepth();R.render(S,cam)
  }
  officer.visible=true;bootShadow.visible=true;weapon.visible=false
- render(C,0,w)
+ render(C,0,half,wantShadow)
  officer.visible=false;bootShadow.visible=false;tiger.visible=true;weapon.visible=!scope
- render(rangerCam,w,innerWidth-w)
- R.shadowMap.autoUpdate=true;R.setScissorTest(false);R.setViewport(0,0,innerWidth,h)
+ render(rangerCam,half,pw-half,false)
+ R.autoClear=true;R.setScissorTest(false);R.shadowMap.autoUpdate=true
+ if(usePost){
+  splitTarget.scissorTest=false;splitTarget.viewport.set(0,0,pw,ph);splitTarget.scissor.set(0,0,pw,ph)
+  fx.uniforms.source.value=splitTarget.texture;fx.uniforms.depthMap.value=splitTarget.depthTexture
+  fx.uniforms.pixel.value.set(1/pw,1/ph);fx.uniforms.limits.value.set(C.near,C.far)
+  fx.uniforms.radius.value=ph*.105;fx.uniforms.splitMode.value=1
+  R.setRenderTarget(null);R.setViewport(0,0,lw,lh);R.render(postScene,postCam)
+ }else R.setViewport(0,0,lw,lh)
 }
 function finale(dt){
  const t=time-finishAt,caught=resolved==='Commander'
@@ -1937,7 +2309,7 @@ function finale(dt){
  $('end').querySelector('small').textContent='VANDALUR    /    MATCH REPORT'
  $('end').querySelector('h1').textContent=resolved+' wins'
  $('end').querySelector('p').textContent=caught?'T37 fainted and was returned to the Vandalur rehabilitation centre for care.':'T37 stayed awake for three minutes and escaped the search.'
- $('result').textContent=hp+' HP left  ·  '+Math.ceil((100-hp)/34)+' hits from '+shots+' shots · '+(shots?Math.round(Math.ceil((100-hp)/34)*100/shots):0)+'% accuracy · '+locksBroken+' drone locks broken'
+ $('result').textContent=hp+' HP left  ·  '+hits+' hit'+(hits===1?'':'s')+(headshots?' ('+headshots+' headshot'+(headshots===1?'':'s')+')':'')+' from '+shots+' shots · '+(shots?Math.round(hits*100/shots):0)+'% accuracy · '+locksBroken+' drone locks broken'
  }
 }
 
