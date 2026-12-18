@@ -1,3 +1,4 @@
+import {turnLayer} from './turnLayer.js'
 import {veterinaryKit} from './veterinaryKit.js'
 import {rescueRig} from './rescueRig.js'
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -1122,7 +1123,7 @@ async function init(){
  if(debug&&/swiftshader|llvmpipe|basic render/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))){
   $('quality').value='.7';sun.castShadow=false;R.setPixelRatio(.7)
  }
- const [g,lead]=await Promise.all([load('felis'),models.rescueLead&&load('rescueLead').then(g=>rescueRig(g.scene)).catch(e=>{console.warn('Using backup ranger',e)})]);leadRig=lead;tiger.add(g.scene);g.scene.traverse(o=>{if(o.isSkinnedMesh){o.material.emissiveMap=o.material.map;o.material.emissive.setScalar(.24);o.material.color.setScalar(1.36);o.material.map.anisotropy=12;o.material.roughness=.91
+ const [g,lead]=await Promise.all([load('felis'),models.rescueLead&&load('rescueLead').then(g=>rescueRig(g.scene)).catch(e=>{console.warn('Using backup ranger',e)})]);leadRig=lead;turns=turnLayer(g.scene);tiger.add(g.scene);g.scene.traverse(o=>{if(o.isSkinnedMesh){o.material.emissiveMap=o.material.map;o.material.emissive.setScalar(.24);o.material.color.setScalar(1.36);o.material.map.anisotropy=12;o.material.roughness=.91
  o.material.onBeforeCompile=q=>{
  coatShader(q)
  q.fragmentShader=q.fragmentShader.replace('#include <opaque_fragment>',`
@@ -1809,7 +1810,9 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
   drone.visible=i>=2&&i<7;drone.rotation.y=time*.34;drone.rotation.z=.08*Math.sin(time*1.3);drone.position.set((mark?.x??x)+4*Math.sin(time),3.7,(mark?.z??z)+4*Math.cos(time));rotors.forEach(o=>o.rotation.y=time*50)
  let alert=drone.visible&&Math.hypot(pos.x-drone.position.x,pos.z-drone.position.z)<5||Math.hypot(pos.x+16,pos.z+17)<5||Math.hypot(pos.x-3,pos.z-21)<4
  let hidden=crouch&&!trail(pos.x,pos.z)&&trees.some(([x,z])=>Math.hypot(x-pos.x,z-pos.z)<3);drone.visible=drone.visible&&!hidden;let action=swim?'Swimming':air?'Jump':drink?'Drinking':roar?snarl?'Growl':'Roar':resting?'Resting':crouch?'Crouch':Math.abs(speed)>6?'Sprint':Math.abs(speed)>3?'Run':Math.abs(speed)>.1?'Walk':alert?'Alert':'Breathing'
- let gait=Math.abs(speed),mode=swim?'Walk Fast':air?'Run':drink?'Eat':roar?'Howl':resting?'Idle_Lie Prone':gait<.12?'Stand':gait>=4.1?'Run':gait>2.6?'Walk Fast':'Walk'
+ const yawRate=duel&&dt>0?wrap(heading-initialFacing)/dt:0
+ const pivot=Math.min(1.45,Math.abs(yawRate)*.55)
+ let gait=Math.max(Math.abs(speed),pivot),mode=swim?'Walk Fast':air?'Run':drink?'Eat':roar?'Howl':resting?'Idle_Lie Prone':gait<.12?'Stand':gait>=4.1?'Run':gait>2.6?'Walk Fast':'Walk'
  if(mode!==lastAct){
  let a=motions[mode],old=motions[lastAct]
  if(['Eat','Idle_Lie Prone'].includes(mode))a.time=0
@@ -1817,10 +1820,12 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  lastAct=mode}
  for(let [name,a] of Object.entries(motions)){
  a.weight=T.MathUtils.damp(a.weight,+(name===mode),resting?5:air?16:9,dt)
- a.timeScale=name==='Eat'||name==='Idle_Lie Prone'||name==='Howl'?1:air?.52:swim?.7:speed/(name==='Run'?6:name==='Walk Fast'?3:1.65)
+ a.timeScale=name==='Eat'||name==='Idle_Lie Prone'||name==='Howl'?1:air?.52:swim?.7:(speed<0?-gait:gait)/(name==='Run'?6:name==='Walk Fast'?3:1.65)
  if(name==='Stand'){a.timeScale=0;a.time=a.getClip().duration*(.065+.026*Math.sin(time*1.5))}
  }
+ if(duel)turns.reset()
  mix.update(dt)
+ if(duel)turns.apply(air||swim?0:yawRate,dt)
  let elevation=(air?4.905*leap*(.85-leap):0)-.7*T.MathUtils.smoothstep(5-pond,0,1.4)+(swim?.024*Math.sin(time*5):0)
  let bodyPitch=air?-.19*Math.sin(leap/.85*2*pi):swim?-.14:0
  body.rotation.x=T.MathUtils.damp(body.rotation.x,bodyPitch,14,dt)
@@ -2091,7 +2096,12 @@ function searchPrints(){
 }
 let duel=false,resolved='',finishAt=0,scope=false,pan=0,tilt=-.075,dragLook=false,scannerAt=0,flightAt=0,tagUntil=0,signal='',signalEnd=0
 const rangerCam=new T.PerspectiveCamera(65,1,.04,240),ranger=new V(0,0,5),ping=new V()
-let officer,bootShadow,leadRig
+let officer,bootShadow,leadRig,turns
+let viewKit,lift=0,lateral=0,dartAt=-100,lean=0
+function recoil(){
+ const age=time-dartAt
+ return age<.48?Math.sin(Math.min(1,age/.08)*pi/2)*Math.exp(-9*Math.max(0,age-.08)):0
+}
 let stress=25, hearts=3, boltUntil=0, still=0, interventionUsed=false
 let humanTiger=false, guiding=false, disturbance=0
 const careRange=8
@@ -2308,6 +2318,7 @@ function intervene(){
  if(!duel||resolved||paused||idx<0||interventionUsed||time>=180||time<boltUntil)return
  const reason=eligibility()
  if(!humanTiger&&time<120){say(reason);return}
+ dartAt=time
  interventionUsed=true
  if(reason){say('Spooked · +35 stress · '+reason,3);pressure(35)}
  else finishMatch('Sedated safely')
@@ -2443,6 +2454,9 @@ function launchMatch(){
   kit.position.z=-.26
   officer.add(kit)
  }
+ viewKit=veterinaryKit()
+ viewKit.visible=false
+ rangerCam.add(viewKit)
  S.add(rangerCam)
  $('pause').querySelector('h2').textContent='Rescue tools'
  $('resume').textContent='Back to field (P)'
@@ -2568,9 +2582,16 @@ function updateRanger(dt){
  if(runPower<=0)exhausted=true
  if(runPower>=30)exhausted=false
  pace=T.MathUtils.damp(pace,dt>0?Math.min(1,stride/dt*.5):0,15,dt)
- stridePhase+=Math.min(.45,stride)*3.7*(forward<0?-1:1)
- officer.position.copy(ranger);officer.position.y=-.046*pace*Math.sin(stridePhase)**2
- if(leadRig)officer.userData.animate(stridePhase,pace,charging,time,pace<.15&&!eligibility())
+ const motion=Math.hypot(side,forward)
+ lateral=T.MathUtils.damp(lateral,motion?-side/ motion*(forward<0?-1:1):0,14,dt)
+ lean=T.MathUtils.damp(lean,charging?.15:.045*pace,9,dt)
+ lift=T.MathUtils.damp(lift,scope||recoil()>.01||(!interventionUsed&&pace<.15&&!eligibility())?1:0,12,dt)
+ stridePhase+=Math.min(.65,stride)*(charging?2.45:3.7)*(forward<0?-1:1)
+ officer.position.copy(ranger);officer.position.y=-.014*pace*Math.sin(stridePhase)**2
+ officer.rotation.order='YXZ'
+ officer.rotation.x=lean
+ officer.rotation.z=-lateral*pace*.064+.017*pace*Math.sin(stridePhase)
+ if(leadRig)officer.userData.animate(stridePhase,pace,charging,time,lift,lateral,recoil(),tilt)
  else for(let k of [-1,1]){
  let phase=stridePhase+(k>0?pi:0)
  officer.getObjectByName('hip'+k).rotation.x=-.47*pace*Math.sin(phase)
@@ -2579,7 +2600,7 @@ function updateRanger(dt){
  }
  officer.rotation.y=pan;bootShadow.position.set(ranger.x,.025,ranger.z)
  rangerCam.position.copy(ranger);rangerCam.position.y=1.59
- rangerCam.rotation.set(tilt,pan+pi,0,'YXZ')
+ rangerCam.rotation.set(tilt+.025*recoil(),pan+pi,0,'YXZ')
  rangerCam.fov=T.MathUtils.damp(rangerCam.fov,scope?27:perspective==='lead'?52:59,20,dt)
  const flying=time<flightAt-20
  drone.visible=flying
@@ -2605,7 +2626,7 @@ function updateRanger(dt){
  if(!expedition)hudText('runStatus','T37 '+dist.toFixed(1)+' m away · Gate '+Math.round(Math.hypot(pos.x,pos.z-28))+' m')
  hudText('care',humanTiger?(eligibility()||'Safe to sedate'):disturbance>7?'Noise rising':'Quiet')
  hudText('signal',time<signalEnd?signal:'')
- $('lens').hidden=!scope
+ $('lens').hidden=!scope||!humanTiger&&perspective!=='split'
 
  let delta=wrap(Math.atan2(ping.x-ranger.x,ping.z-ranger.z)-pan)
  hudText('bearing',time<tagUntil?(observing?'LIVE · ':'LAST SEEN · ')+(Math.abs(delta)<.09?'Ahead':(delta>0?'◀ Left ':'Right ▶ ')+Math.round(Math.abs(delta)*180/pi)+'°')+'   /   '+Math.round(ping.distanceTo(ranger))+' m':'')
@@ -2650,10 +2671,10 @@ function drawBoth(){
  if(watchTiger)render(C,0,splitView?w:innerWidth)
  officer.visible=bootShadow.visible=false;tiger.visible=true
  // Keep zoom and versus in first person. Pull in near solid scenery.
- if(perspective==='lead'&&!scope&&!humanTiger){
+ if(!splitView&&!watchTiger&&!humanTiger){
   const eye=rangerCam.position.clone(),focus=new V(0,0,-10).applyQuaternion(rangerCam.quaternion).add(eye)
   for(let i=1;i<=12;i++){
-   const p=new V(.085*i,.055*i,.265*i).applyQuaternion(rangerCam.quaternion).add(eye)
+   const p=new V((.085-.027*lift)*i,(.055-.035*lift)*i,(.265-.117*lift)*i).applyQuaternion(rangerCam.quaternion).add(eye)
    if(p.y<.45||blocked(p.x,p.z,.22))break
    rangerCam.position.copy(p)
   }
@@ -2661,7 +2682,15 @@ function drawBoth(){
   if(officer.visible)rangerCam.lookAt(focus)
   else rangerCam.position.copy(eye)
  }
- if(splitView||!watchTiger)render(rangerCam,splitView?w:0,splitView?innerWidth-w:innerWidth)
+ if(splitView||!watchTiger){
+  if(!officer.visible&&(scope||recoil()>0)){
+   viewKit.visible=true
+   viewKit.position.set(.065,-.245-.18*(1-lift),-.53+recoil()*.04)
+   viewKit.rotation.set(.045+recoil()*.08,pi+.055,0,'YXZ')
+  }
+  render(rangerCam,splitView?w:0,splitView?innerWidth-w:innerWidth)
+  viewKit.visible=false
+ }
  R.shadowMap.autoUpdate=true;R.setScissorTest(false);R.setViewport(0,0,innerWidth,h)
 }
 function finale(dt){
@@ -2673,7 +2702,17 @@ function finale(dt){
   action.weight=T.MathUtils.damp(action.weight,+(name==='Idle_Lie Prone'),3,dt)
   action.timeScale=.65
  }
- mix.update(dt);ground()
+ turns.reset();mix.update(dt);ground()
+ if(t<.46&&leadRig){
+  officer.visible=true
+  officer.userData.animate(stridePhase,0,false,time,1,0,recoil(),tilt)
+  rangerCam.rotation.set(tilt+.025*recoil(),pan+pi,0,'YXZ')
+  rangerCam.position.copy(ranger).add(new V(.63,.28,1.85).applyQuaternion(rangerCam.quaternion))
+  rangerCam.position.y+=1.59
+  rangerCam.fov=46;rangerCam.aspect=innerWidth/innerHeight;rangerCam.updateProjectionMatrix()
+  R.render(S,rangerCam)
+  return
+ }
  C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()
  C.position.copy(pos).add(new V(3,1.45,3));C.lookAt(pos.x,1.1,pos.z);clipCamera()
  R.render(S,C)

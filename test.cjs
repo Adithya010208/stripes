@@ -7,7 +7,7 @@ const url=pathToFileURL(process.cwd()+'/Chase.html').href
 // Test-only probes stay out of the shipping bundle.
 const source=fs.readFileSync('src/Chase.js','utf8').replace('init().catch','R.render=()=>{};init().catch')+`
 window.testRescue={
- state:()=>({kit:!!officer?.getObjectByName("Veterinary dart rifle"),leadLoaded:!!leadRig&&officer===leadRig,time,transfer,act,pace:tigerPace(),threshold:boltLimit(),road:trafficAt(-31),fog:S.fog.density,dusk:heavens.uniforms.dusk.value,stress,hearts,still,boltUntil,interventionUsed,guiding,dist:pos.distanceTo(ranger),x:pos.x,z:pos.z,speed,resolved,humanTiger,done,reason:eligibility()}),
+ state:()=>({lift,turnBones:turns.count,kick:recoil(),kit:!!officer?.getObjectByName("Veterinary dart rifle"),leadLoaded:!!leadRig&&officer===leadRig,time,transfer,act,pace:tigerPace(),threshold:boltLimit(),road:trafficAt(-31),fog:S.fog.density,dusk:heavens.uniforms.dusk.value,stress,hearts,still,boltUntil,interventionUsed,guiding,dist:pos.distanceTo(ranger),x:pos.x,z:pos.z,speed,resolved,humanTiger,done,reason:eligibility()}),
  setup:(s)=>{if(s.x!=null)pos.x=s.x;if(s.z!=null)pos.z=s.z;if(s.rx!=null)ranger.x=s.rx;if(s.rz!=null)ranger.z=s.rz;if(s.stress!=null)stress=s.stress;if(s.still!=null)still=s.still},
  adaptive,routeNoise,crew:()=>crew,rating,skills,skillTick,pressure,welfare,noiseAt,barrierNear,observing:()=>observing,turn:a=>pan=a
 }`
@@ -153,8 +153,10 @@ const code=es.buildSync({stdin:{contents:source,resolveDir:process.cwd()+'/src'}
  assert.equal((await state()).resolved,'')
  await p.evaluate(()=>{testRescue.setup({stress:99,rz:23});testRescue.turn(Math.PI);key('KeyU');tick()})
  let s=await state()
+ assert.ok(s.kick>.6)
  assert.equal(s.hearts,2);assert.equal(s.stress,60);assert.equal(s.boltUntil-s.time,2)
  await p.evaluate(()=>tick(10))
+ assert.equal((await state()).kick,0)
  assert.ok((await state()).z<16)
  assert.equal((await state()).hearts,2)
  await p.evaluate(()=>{tick(12);testRescue.pressure(100);tick(21);testRescue.pressure(100)})
@@ -250,6 +252,11 @@ const code=es.buildSync({stdin:{contents:source,resolveDir:process.cwd()+'/src'}
  console.log('PASS four acts, traffic, lighting and final bolt threshold')
  await start('field')
  assert.ok((await state()).kit)
+ assert.equal((await state()).turnBones,8)
+ await p.evaluate(()=>{key('KeyO');tick(3)})
+ assert.ok((await state()).lift>.9)
+ await p.evaluate(()=>{key('KeyO',false);key('KeyO');tick(3)})
+ assert.ok((await state()).lift<.1)
  if(fs.existsSync("docs/assets/rescueLead.glb"))assert.ok((await state()).leadLoaded,'Expected rigged commander')
  for(const camera of ['tiger','lead','split','tiger']){
   assert.equal(await p.getAttribute('#versus','data-camera'),camera)

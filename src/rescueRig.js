@@ -39,28 +39,32 @@ export function rescueRig(model){
  }))
  const kit=veterinaryKit()
  root.add(kit)
- const wrists=['R','L'].map(side=>model.getObjectByName('ValveBipedBip01_'+side+'_Hand'))
- const a=new Vector3(),b=new Vector3()
- root.userData.animate=(phase,pace,run,time,ready=false)=>{
+ const grip=model.getObjectByName('ValveBipedBip01_R_Hand')
+ const a=new Vector3(),b=new Vector3(),start=new Vector3(),rotation=new Quaternion()
+ root.userData.animate=(phase,pace,run,time,raise=0,strafe=0,kick=0,pitch=0)=>{
   const wave=Math.sin(phase)*pace
   model.position.y=-bounds.min.y*scale-.035*wave*wave+.003*Math.sin(time*3)
   for(const {sign:s,arm,hand,leg,shin} of sides){
    const swing=s*wave*(run?.67:.43),bend=Math.max(0,s*Math.cos(phase))*pace
-   const upper=leg(.09*s,-1,.09+swing)
-   shin(.05*s,-1,-.13+swing-bend*(run?1.15:.58),upper)
-   if(ready){
-    const shoulder=arm(.22*s,-1,s>0?.65:.06)
-    hand(s>0?-.66:.36,s>0?.22:.48,1,shoulder)
-    continue
-   }
-   const shoulder=arm(.33*s,-1,-.18-swing)
-   hand(-.11*s,-1,.48-swing+(run?1.1*pace:0),shoulder)
+   const lateral=strafe*swing,step=swing*(1-Math.abs(strafe))
+   const upper=leg(.09*s+lateral,-1,.09+step)
+   shin(.05*s+lateral,-1,-.13+step-bend*(run?1.15:.58),upper)
+   const rest=1-raise
+   const shoulder=arm(s*(.33-(s>0?.56:.12)*raise),-1,rest*(-.18-step)+raise*((s>0?1.85:.43)-kick*.21))
+   hand(-s*(.11+raise*(s>0?.99:.15)),rest*(-1)+raise*((s>0?.48:1.17)+pitch+kick*.15),
+    rest*(.48-step+(run?1.1*pace:0))+raise,shoulder)
   }
-  if(ready){
-   root.worldToLocal(wrists[0].getWorldPosition(a))
-   root.worldToLocal(wrists[1].getWorldPosition(b))
+  kit.userData.pose(model.position.y+bounds.min.y*scale)
+  if(raise>0){
+   start.copy(kit.position);rotation.copy(kit.quaternion)
+   root.worldToLocal(grip.getWorldPosition(a))
+   b.set(.035,Math.sin(pitch),Math.cos(pitch)).add(a)
    kit.userData.pose(0,a,b)
-  }else kit.userData.pose(model.position.y+bounds.min.y*scale)
+   kit.rotateX(-kick*.09)
+   kit.translateZ(-kick*.042)
+   kit.position.lerp(start,1-raise)
+   kit.quaternion.slerp(rotation,1-raise)
+  }
  }
  root.userData.animate(0,0,false,0)
  return root
