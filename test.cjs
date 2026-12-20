@@ -7,7 +7,9 @@ const url=pathToFileURL(process.cwd()+'/Chase.html').href
 // Test-only probes stay out of the shipping bundle.
 const source=fs.readFileSync('src/Chase.js','utf8').replace('init().catch','R.render=()=>{};init().catch')+`
 window.testRescue={
- state:()=>({lift,turnBones:turns.count,kick:recoil(),kit:!!officer?.getObjectByName("Veterinary dart rifle"),leadLoaded:!!leadRig&&officer===leadRig,time,transfer,act,pace:tigerPace(),threshold:boltLimit(),road:trafficAt(-31),fog:S.fog.density,dusk:heavens.uniforms.dusk.value,stress,hearts,still,boltUntil,interventionUsed,guiding,dist:pos.distanceTo(ranger),x:pos.x,z:pos.z,speed,resolved,humanTiger,done,reason:eligibility()}),
+ bond:()=>({trust,calls,active:time<callUntil}),
+ practice:()=>{guiding=true;disturbance=0;for(let n=0;n<50;n++)keeperCall(.1,0);guiding=false},
+ state:()=>({clue,pingZ:ping.z,tagUntil,scannerAt,pan,tilt,aimTarget,scope,signal,rx:ranger.x,rz:ranger.z,found,patrolIndex,returnIndex,lift,turnBones:turns.count,kick:recoil(),kit:!!officer?.getObjectByName("Veterinary dart rifle"),leadLoaded:!!leadRig&&officer===leadRig,time,transfer,act,pace:tigerPace(),threshold:boltLimit(),road:trafficAt(-31),fog:S.fog.density,dusk:heavens.uniforms.dusk.value,stress,hearts,still,boltUntil,interventionUsed,guiding,dist:pos.distanceTo(ranger),x:pos.x,z:pos.z,speed,resolved,humanTiger,done,reason:eligibility()}),
  setup:(s)=>{if(s.x!=null)pos.x=s.x;if(s.z!=null)pos.z=s.z;if(s.rx!=null)ranger.x=s.rx;if(s.rz!=null)ranger.z=s.rz;if(s.stress!=null)stress=s.stress;if(s.still!=null)still=s.still},
  adaptive,routeNoise,crew:()=>crew,rating,skills,skillTick,pressure,welfare,noiseAt,barrierNear,observing:()=>observing,turn:a=>pan=a
 }`
@@ -43,7 +45,7 @@ const code=es.buildSync({stdin:{contents:source,resolveDir:process.cwd()+'/src'}
    if(graphicsCheck.textContent!=='Graphics ready'||!audioCheck.textContent||!inputCheck.textContent)throw Error('Missing preflight')
    const headings=[...document.querySelectorAll('#cards b')].map(el=>el.textContent.slice(2).trim())
    {
-    if(headings.join('|')!=='Find him|Don’t scare him|Guide him home')throw Error('Unexpected onboarding order')
+    if(headings.join('|')!=='Find her|Don’t scare her|Guide her home')throw Error('Unexpected onboarding order')
     const plan=document.querySelector('#plan').textContent
     if(!plan.includes(mode==='versus'?'evade for 3 minutes':'Click Guide'))throw Error('Incorrect role instructions')
    }
@@ -81,6 +83,93 @@ const code=es.buildSync({stdin:{contents:source,resolveDir:process.cwd()+'/src'}
  const fixture=html.slice(0,split+delimiter.length)+code.replaceAll('</script','<\\/script')+'</script>'
  await p.route('**/Chase.html',route=>route.fulfill({contentType:'text/html',body:fixture}))
  const state=()=>p.evaluate(()=>testRescue.state())
+ await start('search')
+ assert.equal(await p.getAttribute('#versus','data-camera'),'lead')
+ await p.evaluate(()=>{key('KeyE');key('KeyE',false)})
+ const nearPrint=await state()
+ assert.ok(nearPrint.clue.at<0&&nearPrint.pingZ>=-25)
+ await p.evaluate(()=>{key('KeyY');key('KeyY',false)})
+ const scanned=await state()
+ assert.ok(scanned.clue.at>nearPrint.clue.at&&scanned.pingZ<nearPrint.pingZ)
+ assert.notEqual(scanned.pingZ,scanned.z)
+ assert.ok(scanned.scannerAt>scanned.time)
+ console.log('PASS local inspection and historical track scan')
+ await p.evaluate(()=>{key('KeyM');tick();key('KeyM',false)})
+ assert.ok(await p.isVisible('#calm'))
+ assert.match(await p.innerText('#trend'),/Running N .*ago/)
+ await p.evaluate(()=>{
+  const heat=document.querySelector('#heat'),r=heat.getBoundingClientRect()
+  // (0,-32) is 10 m due north of the initial ranger position.
+  heat.dispatchEvent(new MouseEvent('click',{clientX:r.left+.44*r.width,clientY:r.top+.29*r.height}))
+  tick()
+ })
+ assert.match(await p.innerText('#pinHint'),/Ahead · 1[01] m/)
+ await p.click('#clearPin')
+ assert.equal(await p.isVisible('#clearPin'),false)
+ console.log('PASS field map waypoint bearing and clear')
+ await p.evaluate(()=>{key('KeyM');key('KeyM',false);key('KeyW');tick(6);key('KeyW',false)})
+ assert.ok((await state()).rz< -23)
+ const searchRun=await p.evaluate(()=>{
+  const g=testRescue
+  let walking=false
+  for(let i=0;i<1770&&!g.state().resolved;i++){
+   const s=g.state()
+   if(s.found){
+    key('KeyG')
+    if(g.routeNoise()>=0)document.querySelector('#quietNow').click()
+    if(s.dist<6||s.stress>=50)walking=false
+    else if(s.dist>9)walking=true
+    key('KeyB');key('ArrowUp',walking)
+   }
+   tick()
+  }
+  return g.state()
+ })
+ console.log('Forest Search finish',searchRun.time)
+ assert.equal(searchRun.resolved,'Guided home')
+ await start('versus')
+ const before=await state()
+ await p.evaluate(()=>{key('KeyW');key('ArrowUp');tick(6);key('KeyW',false);key('ArrowUp',false)})
+ const after=await state()
+ assert.ok(after.rz>before.rz&&after.z<before.z)
+ console.log('PASS independent local controls')
+ const look=await p.evaluate(()=>{
+  const view=document.querySelector('#view')
+  const start=testRescue.state()
+  key('KeyF')
+  view.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,movementX:100,movementY:50}))
+  const moved=testRescue.state()
+  key('KeyM')
+  view.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,movementX:50,movementY:50}))
+  const map=testRescue.state()
+  return moved.pan<start.pan&&moved.tilt<start.tilt&&map.pan===moved.pan&&map.tilt===moved.tilt
+ })
+ assert.ok(look,'Mouse turns on both axes and stops while the map is open')
+ console.log('PASS ranger mouse look')
+ await start('versus')
+ await p.evaluate(()=>{
+  const g=testRescue
+  g.setup({rx:6,rz:16,still:2,stress:25})
+  g.turn(-Math.PI/2)
+  key('KeyO');tick(3)
+ })
+ await p.locator('#view').dispatchEvent('pointerdown',{button:0,clientX:960})
+ const clickState=await state()
+ assert.equal(clickState.resolved,'Sedated safely',JSON.stringify(clickState))
+ console.log('PASS scoped veterinary click')
+ await start('team')
+ await p.evaluate(()=>{testRescue.setup({rz:13});tick(12)})
+ assert.equal(await p.isVisible('#biteWarning'),false)
+ await p.evaluate(()=>{testRescue.setup({rz:13.5});tick(5)})
+ assert.equal(await p.isVisible('#biteWarning'),true)
+ await p.evaluate(()=>{key('KeyS');tick(5);key('KeyS',false)})
+ assert.equal(await p.isVisible('#biteWarning'),false)
+ assert.equal((await state()).resolved,'')
+ await p.evaluate(()=>{testRescue.setup({rz:13.5});tick(10)})
+ assert.ok((await state()).dist<2.5)
+ await p.evaluate(()=>tick(3))
+ await result('Ranger bitten')
+ console.log('PASS safe boundary, retreat and bite lunge')
  await start()
  assert.equal(await p.evaluate(()=>{
   for(let i=0;i<60;i++)testRescue.adaptive(.06)
@@ -101,10 +190,16 @@ const code=es.buildSync({stdin:{contents:source,resolveDir:process.cwd()+'/src'}
   await p.mouse.up()
   assert.equal(await p.evaluate(()=>testRescue.routeNoise()),zone)
   assert.equal((await state()).resolved,'')
-  await p.click('#mapBtn')
-  await p.evaluate(()=>tick(2))
-  assert.equal(await p.isVisible('#'+id+'.pulse'),true)
-  await p.click('#'+id)
+  assert.equal(await p.isVisible('#quietNow'),true)
+  if(zone===0){
+   assert.match(await p.innerText('#quietNow'),/Trail/)
+   await p.click('#quietNow')
+  }else{
+   await p.click('#mapBtn')
+   await p.evaluate(()=>tick(2))
+   assert.equal(await p.isVisible('#'+id+'.pulse'),true)
+   await p.click('#'+id)
+  }
   assert.equal(await p.evaluate(()=>testRescue.crew()),zone)
   await p.evaluate(()=>tick())
   assert.equal(await p.evaluate(()=>testRescue.noiseAt(0,testRescue.crew()?26.8:20)),0)
@@ -114,6 +209,9 @@ const code=es.buildSync({stdin:{contents:source,resolveDir:process.cwd()+'/src'}
  await p.evaluate(()=>tick(90))
  await p.mouse.up()
  await result('Guided home')
+ await p.evaluate(()=>tick(45))
+ assert.equal((await state()).done,true)
+ assert.equal(await p.getAttribute('#end','data-home'),'true')
  assert.match(await p.innerText('#skills'),/Saved/)
  assert.ok(await p.evaluate(()=>testRescue.skills.quiet>0))
  await start()
@@ -162,9 +260,9 @@ const code=es.buildSync({stdin:{contents:source,resolveDir:process.cwd()+'/src'}
  await p.evaluate(()=>{tick(12);testRescue.pressure(100);tick(21);testRescue.pressure(100)})
  await result('Welfare failure')
  await start('versus')
- await p.evaluate(()=>{testRescue.setup({stress:25,rz:11});key('ArrowDown');tick(2)})
+ await p.evaluate(()=>{testRescue.setup({stress:25,rz:11});key('KeyS');tick(2)})
  assert.ok((await state()).stress>25)
- await p.evaluate(()=>{key('ArrowDown',false);tick(5)})
+ await p.evaluate(()=>{key('KeyS',false);tick(5)})
  assert.ok((await state()).stress<25)
  await p.evaluate(()=>tick(1,179999-testRescue.state().time*1000))
  assert.equal((await state()).resolved,'')
@@ -240,6 +338,20 @@ const code=es.buildSync({stdin:{contents:source,resolveDir:process.cwd()+'/src'}
  await p.evaluate(()=>{testRescue.pressure(100);tick()})
  assert.match(await p.innerText('#spacingLabel'),/Bolting/)
  console.log('PASS rescue spacing and welfare prompts')
+ await start()
+ await p.evaluate(()=>{
+  const g=testRescue
+  g.setup({x:0,z:15,rx:0,rz:7,stress:25})
+  g.practice()
+  g.setup({stress:60})
+ })
+ assert.equal((await p.evaluate(()=>testRescue.bond())).trust,100)
+ await p.evaluate(()=>testRescue.welfare(.1,0,false))
+ assert.deepEqual(await p.evaluate(()=>testRescue.bond()),{trust:0,calls:1,active:true})
+ assert.ok((await state()).stress<59)
+ await p.evaluate(()=>testRescue.welfare(.1,1,false))
+ assert.equal((await p.evaluate(()=>testRescue.bond())).active,false)
+ console.log('PASS quiet guiding, calming call and movement interruption')
  await start('versus')
  await p.click('#advanced')
  await p.evaluate(()=>tick(1,150000))

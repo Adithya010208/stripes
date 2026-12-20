@@ -23,14 +23,16 @@ export function showCoach(distance,{expedition,station,bolting,followGuide,keys,
  const status=bolting?'Bolting':station?'Noise ahead':stress>=50?'Needs quiet':distance<3?'Too close':distance>14?'Too far':active?'Following':'In range'
  hudText('spacingLabel',status+' · '+distance.toFixed(1)+' m · '+(expedition?'Quiet at 6–11 m':'Aim for 3–14 m'))
  const moving=walkHeld||keys.ArrowUp
- const hint=bolting?'Release Walk and let him settle.'
-  :station?'Release Walk · '+($('calm').hidden?'Map → ':'')+'Quiet '+station
-  :stress>=50?'Stop and give him quiet until stress falls below 50.'
-  :distance<3?'Back away with â†“ or turn and walk.'
-  :distance>14?'Walk closer to T37.'
-  :!active?'Click Guide to call T37 home.'
-  :distance<6?'Release Walk and give him room.'
+ const hint=bolting?'Release Walk and let her settle.'
+  :station?'Release Walk · '+($('calm').hidden?'Send crew to ':'Quiet ')+station
+  :stress>=50?'Stop and give her quiet until stress falls below 50.'
+  :distance<3?'Hold ↓ to back away.'
+  :distance>14?'Walk closer to Maya.'
+  :!active?'Click Guide to call Maya home.'
+  :distance<6?'Release Walk and give her room.'
   :distance>=12&&!moving?'Hold Walk to stay in range.'
-  :expedition&&!moving&&distance>=8.4?'Hold Walk to follow the bend.':first?(moving?'Stay 3–14 m behind him.':'Hold Walk to follow quietly.'):''
+  :expedition&&!moving&&distance>=8.4?'Hold Walk to follow the bend.'
+  :moving&&keys.ArrowUp&&!keys.KeyB?'Hold B to walk quietly.'
+  :first?(moving?'Release Walk at 6 m.':distance<9?'Wait until 9 m, then hold Walk.':'Hold Walk to follow quietly.'):''
  hudText('tips',hint)
 }

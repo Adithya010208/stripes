@@ -39,4 +39,6 @@ https://polyhaven.com/a/gravelly_sand
 https://polyhaven.com/a/clay_roof_tiles_02
 https://polyhaven.com/a/weathered_planks
 
-Rescue lead (rescueLead.glb) - supplied EFT - Black Division PM.fbx and textures from eft-black-division-pm-gmodgarrys-mod.zip. Adapted for rescue with procedural animation. Author and redistribution rights unverified. Private use only pending clearance.
+Current local rescue lead (rescueLead.glb) - Survival_Character.fbx supplied by the player. Converted with Blender, with runtime uniform colors, hat, procedural animation and veterinary equipment. Redistribution rights unverified.
+
+Previous rescue lead (not in the current build) - supplied EFT - Black Division PM.fbx and textures from eft-black-division-pm-gmodgarrys-mod.zip. Adapted for rescue with procedural animation. Author and redistribution rights unverified. Private use only pending clearance.

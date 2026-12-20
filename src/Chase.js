@@ -1,3 +1,5 @@
+import {terrainMap} from './terrainMap.js'
+import {clone as cloneRig} from 'three/examples/jsm/utils/SkeletonUtils.js'
 import {turnLayer} from './turnLayer.js'
 import {veterinaryKit} from './veterinaryKit.js'
 import {rescueRig} from './rescueRig.js'
@@ -174,12 +176,17 @@ let shade=canvas(128),grad=shade.createRadialGradient(64,64,0,64,64,64);grad.add
 let shadowMat=new T.MeshBasicMaterial({color:0x000000,fog:false,opacity:.70,map:new T.CanvasTexture(shade.canvas),transparent:true,depthWrite:false})
 function shadow(x,z,w,d,parent=S){let o=mesh(new T.PlaneGeometry(w,d),shadowMat,x,.026,z,parent);o.rotation.x=-pi/2;return o}
 let shadeGeo=new T.PlaneGeometry()
-const points=[[0,16,'Forest threshold','T37 leaves the wildlife rescue centre.'],[-15,5,'Dry forest','The search expands into dense scrub.'],[-22,-15,'Bamboo grove','Teams comb the forest with elephants.'],[0,-22,'Rocky ridge','The forest offers cover near the city.'],[18,-14,'Eastern trail','Search teams follow signs in the undergrowth.'],[22,6,'Camera clearing','Camera images confirm T37 is still in the forest.'],[6,2,'Deep cover','An attempted recovery leaves T37 still at large.'],[-8.52,-9,'Water hole','Rescuers close in near a new water source.']]
+const points=[[0,16,'Forest threshold','Maya leaves the wildlife rescue centre.'],[-15,5,'Dry forest','The search expands into dense scrub.'],[-22,-15,'Bamboo grove','Teams comb the forest with elephants.'],[0,-22,'Rocky ridge','The forest offers cover near the city.'],[18,-14,'Eastern trail','Search teams follow signs in the undergrowth.'],[22,6,'Camera clearing','Camera images confirm Maya is still in the forest.'],[6,2,'Deep cover','An attempted recovery leaves Maya still at large.'],[-8.52,-9,'Water hole','Rescuers close in near a new water source.']]
+const patrol=[[0,-45],[-22,-45],[-22,-31],[0,-31]]
+function northTrail(x,z){
+ return z< -14&&((Math.abs(x)<3.6||Math.abs(x+22)<3.6)&&z> -49||x> -25&&x<3&&(Math.abs(z+45)<3.6||Math.abs(z+31)<3.6))
+}
 let route=[[0,30],...points]
 function trail(x,z){return points.some(([a,b],i)=>{let [u,v]=route[i],dx=a-u,dz=b-v,t=T.MathUtils.clamp(((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz),0,1);return Math.hypot(x-u-dx*t,z-v-dz*t)<3.3})}
 let trailValues=new Float32Array(gp.count)
 for(let j=0;j<gp.count;j++){
  let x=gp.getX(j),z=-gp.getY(j)
+ if(northTrail(x,z)){trailValues[j]=1;continue}
  if(Math.abs(x)>34||Math.abs(z)>34)continue
  for(let i=0;i<points.length;i++){
  let [ax,az]=route[i],[bx,bz]=route[i+1],dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz)
@@ -192,7 +199,7 @@ for(let j=0;j<gp.count;j++){
 groundGeo.setAttribute('footpath',new T.BufferAttribute(trailValues,1))
 for(let i=0;i<790;i++){
  let x=rand()*116-58,z=rand()*105-60
- if(trail(x,z)||Math.abs(x)<6&&z>13||z>22&&Math.abs(x)<22||Math.hypot(x+13,z+10)<6)continue
+ if(northTrail(x,z)||trail(x,z)||Math.abs(x)<6&&z>13||z>22&&Math.abs(x)<22||Math.hypot(x+13,z+10)<6)continue
  let h=5.1+rand()*6,w=1.3+rand()*2
  if(Math.hypot(x-26.7,z-4)<5.1||Math.abs(x)<24&&z>33&&z<42)continue
  trees.push([x,z,w,h]);let rad=.13+wild()*.17
@@ -243,7 +250,7 @@ function darken(cx,cz,rx,rz,power){
  }}
 for(let [x,z,w,h] of trees){darken(x,z,1.13,1.18,.81);darken(x+.24*h,z-.16*h,1.46*w,1.12*w,.39)}
 for(let a of [-1,1])darken(a*3,23,1.36,1.29,.81)
-darken(26.7,4,3,3,.65);darken(0,-27,8,4,.61)
+darken(26.7,4,3,3,.65);darken(10,-27,8,4,.61)
 groundGeo.setAttribute('ambientCover',new T.BufferAttribute(ao,1))
 // Retain the original samples inside the park and coarsen the flat outer apron.
 {
@@ -346,7 +353,7 @@ for(let k of [-1,1]){
  beam(drone,black,[k*.2,-.24,-.23],[k*.2,-.24,.23],.014)}
 drone.visible=false
 let ripples=Array.from({length:5},()=>{let o=mesh(new T.RingGeometry(.96,1,64),new T.MeshBasicMaterial({color:0xc0efed,transparent:true,side:T.DoubleSide}));o.rotation.x=-pi/2;return o})
-for(let j=0;j<18;j++)put(rock,0xd0c5b5,Math.sin(j)*4,j%3*.25,-27+Math.cos(j)*1.6,1.6,1.4,1.6,j)
+for(let j=0;j<18;j++)put(rock,0xd0c5b5,10+Math.sin(j)*4,j%3*.25,-27+Math.cos(j)*1.6,1.6,1.4,1.6,j)
 for(let s of [-1,1]){
  for(let j=0;j<92;j++)put(metal,0x94a5aa,s*(3+j*.33),1.4,23,.07,2.8,.07)
  for(let y of [.3,1.7,2.7])put(metal,0x93a5a2,18*s,y,23,30,.11,.12)
@@ -1249,7 +1256,7 @@ for(let side of [-1,1]){
  solid(side*3,23,.55,.58)}
 for(let [x,z] of palms)solid(x,z,.29,.29,true)
 for(let [x,z] of trees)solid(x,z,.42,.42,true)
-for(let i=0;i<18;i++)solid(Math.sin(i)*4,-27+Math.cos(i)*1.6,1.68,1.68,true)
+for(let i=0;i<18;i++)solid(10+Math.sin(i)*4,-27+Math.cos(i)*1.6,1.68,1.68,true)
 for(let side of [-1,1]){
  solid(side*18,23,15.4,.36);solid(side*3,28.8,.21,5.8);solid(side*4,21,.55,.55,true)}
 const empty=[]
@@ -1385,7 +1392,7 @@ function savePhoto(){
  drawWorld()
  $('view').toBlob(file=>{
  if(!file)return
- let a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='T37-'+seasons[lightIndex].replace(' ','-')+'-'+Date.now()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ let a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='Maya-'+seasons[lightIndex].replace(' ','-')+'-'+Date.now()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
  },'image/png')
 }
 $('savePhoto').onclick=savePhoto
@@ -1478,14 +1485,32 @@ $('leave').onclick=()=>location.reload()
 $('skip').onclick=()=>{if(!paused&&time<0){time=0;last=0}}
 $('pauseBtn').onclick=()=>pauseGame(true)
 $('soundBtn').onclick=()=>{muted=!muted;syncAudio();$('soundBtn').textContent=muted?'Muted':'Sound on'}
-onkeydown=e=>{if(touring){if(e.code==='Escape')closeTour();if(e.code==='ArrowRight')visit(sceneIndex+1);if(e.code==='ArrowLeft')visit(sceneIndex-1);return}if(inspecting){if(e.code==='Escape')back();return}
+// Resolve the two player control layouts before updating held actions.
+const rangerKeys={KeyW:'ArrowUp',KeyS:'ArrowDown',KeyA:'KeyJ',KeyD:'KeyL',ShiftLeft:'KeyN',ControlLeft:'KeyB',KeyM:'KeyT'}
+const tigerKeys={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
+function actionKey(code){
+ if(!duel)return code
+ if(humanTiger&&tigerKeys[code])return tigerKeys[code]
+ if(!humanTiger&&code==='Space')return 'Period'
+ return rangerKeys[code]||code
+}
+onkeydown=event=>{
+ if(duel&&event.code.startsWith('Arrow'))event.preventDefault()
+ const e={code:actionKey(event.code),repeat:event.repeat,preventDefault:()=>event.preventDefault()}
+ if(touring){if(e.code==='Escape')closeTour();if(e.code==='ArrowRight')visit(sceneIndex+1);if(e.code==='ArrowLeft')visit(sceneIndex-1);return}if(inspecting){if(e.code==='Escape')back();return}
  if(!live||done||resolved)return
  if(['Space','KeyP','Escape','Enter'].includes(e.code))e.preventDefault()
  if(duel&&e.code==='Tab')e.preventDefault()
  if(e.repeat)return
  if(e.code==='Escape'&&photograph){photo();return}
  if(e.code==='KeyP'||e.code==='Escape'){pauseGame(!paused);return}
- if(duel&&e.code==='KeyM'){unlockWanted=locked();if(locked())release();else capture();return}
+ if(duel&&!paused&&e.code==='KeyF'){
+  if(!$('calm').hidden)return
+  if(perspective==='tiger')selectCamera('lead')
+  unlockWanted=!unlockWanted
+  if(unlockWanted)release();else capture()
+  return
+ }
  if(duel&&['Equal','Minus'].includes(e.code)){tuneAim(aimScale+(e.code==='Equal'?.1:-.1));say('Sensitivity '+aimScale.toFixed(1)+'×');return}
  if(e.code==='KeyM'){$('soundBtn').click();return}
  if(paused)return
@@ -1510,12 +1535,12 @@ onkeydown=e=>{if(touring){if(e.code==='Escape')closeTour();if(e.code==='ArrowRig
  if(e.code==='KeyV'){eye=!eye;angle=heading;orbit=0}
  if(!duel&&e.code==='KeyH'){$('keys').hidden=!$('keys').hidden}
 }
-onkeyup=e=>keys[e.code]=0
+onkeyup=e=>keys[actionKey(e.code)]=0
 onblur=()=>{keys={};drag=false;if(live&&!done)pauseGame(true)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame(true)})
 $('solo').onclick=()=>{solo=true;start(false)}
 $('quality').onchange=()=>{let q=+$('quality').value;R.setPixelRatio(q);sun.castShadow=q>.7;layers();resize()}
-function start(a){if(live)return;loadResidents();keys={};time=-11;last=0;walk.reset().play();walk.weight=0;motions.Stand.weight=1;try{ac??=new AudioContext();forestAudio()}catch{};auto=a;live=true;layers();document.body.classList.add(auto?'film':solo?'solo':'team');$('cover').hidden=true;$('hud').hidden=false;pos.set(0,0,30);resize();$('order').textContent=a?'Story mode · Automatic guidance':solo?'Solo • Follow the arrow to six stops and drink on day eight.':'Click inside the gold circle. Keep your guide there until T37 arrives.'}
+function start(a){if(live)return;loadResidents();keys={};time=-11;last=0;walk.reset().play();walk.weight=0;motions.Stand.weight=1;try{ac??=new AudioContext();forestAudio()}catch{};auto=a;live=true;layers();document.body.classList.add(auto?'film':solo?'solo':'team');$('cover').hidden=true;$('hud').hidden=false;pos.set(0,0,30);resize();$('order').textContent=a?'Story mode · Automatic guidance':solo?'Solo • Follow the arrow to six stops and drink on day eight.':'Click inside the gold circle. Keep your guide there until Maya arrives.'}
 $('start').onclick=()=>start(false);$('film').onclick=()=>start(true);$('home').onclick=()=>location.reload()
 let wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 let ambience,stepSample
@@ -1537,16 +1562,43 @@ for(let [x,y,w,h] of [[64,86,33,26],[23,52,12,16],[49,34,12,17],[79,34,12,17],[1
  ink.fill()
 }
 const pawStamp=new T.CanvasTexture(ink.canvas),stampPlane=new T.PlaneGeometry(.245,.26)
+function printLife(){
+ return search?(weather===2?14:28):(weather===2?4:9)
+}
+function stamp(x,z,yaw,at,pace){
+ const i=pawIndex++%(search?128:16)
+ const m=prints[i]??=mesh(stampPlane,new T.MeshBasicMaterial({map:pawStamp,transparent:true,depthWrite:false}),0,0,0)
+ m.visible=true;m.material.opacity=.62
+ Object.assign(m.userData,{at,yaw,pace})
+ const lateral=i%2?.17:-.17
+ m.position.set(x+Math.cos(yaw)*lateral,.019,z-Math.sin(yaw)*lateral)
+ m.rotation.set(-pi/2,yaw+pi,0,'YXZ')
+}
+function seedTrail(){
+ // Her approach to the patrol circuit happened before the keeper arrived.
+ const west=-pos.x
+ for(let z=-24;z> -45;z--)stamp(0,z,pi,-(45+z+west)/4,4)
+ for(let x=0;x>pos.x;x--)stamp(x,-45,-pi/2,-(west+x)/4,4)
+ lastPrint.copy(pos)
+}
 function tracks(wet,air,quiet){
- for(let m of prints){let age=time-m.userData.at;let ttl=weather===2?4:9;m.visible=age<ttl;m.material.opacity=.62*(1-T.MathUtils.smoothstep(age,ttl*.44,ttl))}
+ const ttl=printLife()
+ for(const m of prints){
+  const age=time-m.userData.at
+  m.visible=age<ttl
+  if(!m.visible)continue
+  const lit=search&&time<highlightUntil&&m.userData.at<=scanTime&&m.position.distanceToSquared(scanOrigin)<361
+  m.material.opacity=lit?.98:.72*(1-T.MathUtils.smoothstep(age,ttl*.55,ttl))
+  if(search){
+   m.material.color.setHex(lit?0xffd070:0xffffff)
+   m.material.map=lit?goldPrint:pawStamp
+   m.scale.setScalar(lit?2.1:1.25)
+  }
+ }
  if(pos.distanceTo(lastPrint)<.84)return
  lastPrint.copy(pos)
  if(wet||air||quiet||pos.z>22||Math.hypot(pos.x+14,pos.z+10)<5.3)return
- let i=pawIndex++%16,m=prints[i]??=mesh(stampPlane,new T.MeshBasicMaterial({map:pawStamp,transparent:true,depthWrite:false}),0,0,0)
- m.visible=true;m.material.opacity=.62;m.userData.at=time
- let lateral=i%2?.17:-.17
- m.position.set(pos.x+Math.cos(heading)*lateral,.019,pos.z-Math.sin(heading)*lateral)
- m.rotation.set(-pi/2,heading+pi,0,'YXZ')
+ stamp(pos.x,pos.z,heading,time,Math.abs(speed))
 }
 function footstep(gait,wet,air,quiet){
  if(duel)tracks(wet,air,quiet)
@@ -1724,8 +1776,8 @@ if(f<.195){
  C.position.set(-1.2+f*5,9.3-13*f,19.7+f*20)
  C.lookAt(0,1.42,32.3)
 }
-$('day').textContent='05 DECEMBER   /   DRAMATIZED ESCAPE';$('chapter').textContent=f<.45?'Inside the rescue yard':'Into the forest';$('story').textContent='The exact way T37 got out remains unconfirmed.';$('clock').textContent='03:00';map(0,16);drawWorld();return}
-if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;walk.weight=0;mix.update(0);ground()}if(expedition)pos.set(-18.65,0,-5.43);else pos.set(0,0,duel?16:explore?30:20);dt=Math.min(dt,time)};let i=explore?0:Math.floor(time/22.5),u=time%22.5/22.5
+$('day').textContent='05 DECEMBER   /   DRAMATIZED ESCAPE';$('chapter').textContent=f<.45?'Inside the rescue yard':'Into the forest';$('story').textContent='The exact way Maya got out remains unconfirmed.';$('clock').textContent='03:00';map(0,16);drawWorld();return}
+if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;walk.weight=0;mix.update(0);ground()}if(search){pos.set(-9-Math.random()*10,0,-45);seedTrail()}else if(expedition)pos.set(-18.65,0,-5.43);else pos.set(0,0,duel?16:explore?30:20);dt=Math.min(dt,time)};let i=explore?0:Math.floor(time/22.5),u=time%22.5/22.5
  if(!explore&&!auto&&time<180&&links>=6&&checked[7]&&waterDone)time=180,i=8
  if(!explore&&time>=180&&!auto&&(links<6||!checked[7]||!waterDone)){
  done=true;ambience?.stop();$('hud').hidden=true;$('end').hidden=false
@@ -1749,9 +1801,10 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  jam=false
  
  const separation=pos.distanceTo(ranger)
- guiding=duel&&!humanTiger&&routeNoise()<0&&time>=boltUntil&&(followGuide||!!keys.KeyG)&&stress<50&&separation>=3&&separation<=14
+ if(duel)updateBite(dt,separation)
+ guiding=duel&&!humanTiger&&(!search||found)&&routeNoise()<0&&time>=boltUntil&&(followGuide||!!keys.KeyG)&&stress<50&&separation>=3&&separation<=14
  let travelled=0,initialFacing=heading
- const ticks=Math.ceil(dt*90)
+ const ticks=duel&&biteTime>0?0:Math.ceil(dt*90)
  for(let j=0;j<ticks;j++){
  let prev=heading,ox=pos.x,oz=pos.z,d=dt/ticks
  let age=time-dt+j*d-jump,aloft=age>=0&&age<.85
@@ -1777,9 +1830,9 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  let changed=false
  for(let side of [1,-1]){
  let x=ox+side*Math.cos(heading)*d*1.85,z=oz-side*Math.sin(heading)*d*1.85
- if(Math.abs(x)<=33&&Math.abs(z)<=33&&fits(x,z,heading)){pos.set(x,0,z);changed=true;break}}
+ if(x>=-33&&x<=45&&z>=-55&&z<=33&&fits(x,z,heading)){pos.set(x,0,z);changed=true;break}}
  if(!changed)heading=prev}
- let nx=T.MathUtils.clamp(pos.x+Math.sin(heading)*speed*d,-33,33),nz=T.MathUtils.clamp(pos.z+Math.cos(heading)*speed*d,-33,33)
+ let nx=T.MathUtils.clamp(pos.x+Math.sin(heading)*speed*d,-33,45),nz=T.MathUtils.clamp(pos.z+Math.cos(heading)*speed*d,-55,33)
  if(fits(nx,nz,heading))pos.set(nx,0,nz)
  else{
  jam=true
@@ -1814,6 +1867,7 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  const yawRate=duel&&dt>0?wrap(heading-initialFacing)/dt:0
  const pivot=Math.min(1.45,Math.abs(yawRate)*.55)
  let gait=Math.max(Math.abs(speed),pivot),mode=swim?'Walk Fast':air?'Run':drink?'Eat':roar?'Howl':resting?'Idle_Lie Prone':gait<.12?'Stand':gait>=4.1?'Run':gait>2.6?'Walk Fast':'Walk'
+ if(duel&&biteTime>0)mode=biteTime<.9?'Howl':'Run'
  if(mode!==lastAct){
  let a=motions[mode],old=motions[lastAct]
  if(['Eat','Idle_Lie Prone'].includes(mode))a.time=0
@@ -1822,6 +1876,7 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  for(let [name,a] of Object.entries(motions)){
  a.weight=T.MathUtils.damp(a.weight,+(name===mode),resting?5:air?16:9,dt)
  a.timeScale=name==='Eat'||name==='Idle_Lie Prone'||name==='Howl'?1:air?.52:swim?.7:(speed<0?-gait:gait)/(name==='Run'?6:name==='Walk Fast'?3:1.65)
+ if(duel&&biteTime>=.9&&name==='Run')a.timeScale=1.45
  if(name==='Stand'){a.timeScale=0;a.time=a.getClip().duration*(.065+.026*Math.sin(time*1.5))}
  }
  if(duel)turns.reset()
@@ -1830,6 +1885,12 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  let elevation=(air?4.905*leap*(.85-leap):0)-.7*T.MathUtils.smoothstep(5-pond,0,1.4)+(swim?.024*Math.sin(time*5):0)
  let bodyPitch=air?-.22*Math.sin(leap/.85*2*pi):swim?-.14:0
  tigerTurnLean=T.MathUtils.damp(tigerTurnLean,T.MathUtils.clamp(-yawRate*Math.min(1,Math.abs(speed)/5)*.1,-.2,.2),10,dt)
+ if(duel&&biteTime>0){
+  const p=T.MathUtils.clamp((biteTime-.9)/.24,0,1)
+  bodyPitch=.13-.29*Math.sin(pi*p)
+  elevation+=.22*Math.sin(pi*p)
+  crouch=p===0
+ }
  body.rotation.x=T.MathUtils.damp(body.rotation.x,bodyPitch,14,dt)
  body.rotation.z=tigerTurnLean
  body.scale.y=T.MathUtils.damp(body.scale.y,(crouch?.77:alert?.96:1)+.009*Math.sin(time*(alert?6:3)),10,dt)
@@ -1875,7 +1936,7 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  $('energy').style.background=winded?'#ff935f':'#88e3bc'
  $('power').textContent=winded?'Recovering':Math.round(energy)+'%'
  for(let k=0;k<8;k++)$('steps').children[k].className=checked[k]?'confirmed':k===i?'current':k<i?'missed':''
-  $('status').textContent=linked?'Contact confirmed.':valid?'Guide placed. Bring T37 into the circle.':mark?'Guide outside target. Click closer.':'Waiting for a guide.'
+  $('status').textContent=linked?'Contact confirmed.':valid?'Guide placed. Bring Maya into the circle.':mark?'Guide outside target. Click closer.':'Waiting for a guide.'
  $('score').textContent='Tiger  '+visits+'/8     •     Team  '+links+'/8     •     '+Math.ceil(22.5-u*22.5)+'s left today'
  $('goal').textContent=hit?'Reached · '+title:title+'  /  '+Math.round(dist)+' m'
  $('arrow').style.transform='rotate('+(-wrap(aim-heading))+'rad)'
@@ -1927,7 +1988,7 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  C.position.set(pos.x-radius*Math.cos(pitch)*Math.sin(a)+shakeX,auto?1.1+1.05*u:Math.max(.24,1.23+radius*.116+body.position.y*.47+Math.sin(pitch)*radius-tigerLandDip+shakeY),pos.z-radius*Math.cos(pitch)*Math.cos(a));C.lookAt(pos.clone().addScaledVector(f,photograph?0:auto?.23:.52).add(new V(0,.81+body.position.y*.46,0)))}
  clipCamera()
  }else{
- if(idx!==8){for(let f of flock)f.bird.visible=false;sparks.visible=false;sun.color.set(0xffdfae);S.fog.density=.022;for(let a of lamps)a.intensity=3;$('toast').hidden=true;rail.visible=false;drone.visible=false;body.position.y=body.rotation.x=0;body.scale.y=1;idx=8;target.visible=guide.visible=false;tiger.visible=true;heading=pi;pos.set(-8.52,0,-9);ground();$('chapter').textContent='Back into care';$('day').textContent='13 DEC   /   EARLY MORNING';$('story').textContent='Teams secure T37 near water and return him to the rescue centre.';$('foot').hidden=true;$('status').textContent='Recovery complete';$('order').textContent='Transport to veterinary care';$('score').textContent=links+' / 8 coordinated arrivals';mark=null}
+ if(idx!==8){for(let f of flock)f.bird.visible=false;sparks.visible=false;sun.color.set(0xffdfae);S.fog.density=.022;for(let a of lamps)a.intensity=3;$('toast').hidden=true;rail.visible=false;drone.visible=false;body.position.y=body.rotation.x=0;body.scale.y=1;idx=8;target.visible=guide.visible=false;tiger.visible=true;heading=pi;pos.set(-8.52,0,-9);ground();$('chapter').textContent='Back into care';$('day').textContent='13 DEC   /   EARLY MORNING';$('story').textContent='Teams secure Maya near water and return her to the rescue centre.';$('foot').hidden=true;$('status').textContent='Recovery complete';$('order').textContent='Transport to veterinary care';$('score').textContent=links+' / 8 coordinated arrivals';mark=null}
  let t=time-180
  heavens.uniforms.dusk.value=0;S.background.set(0xfad8ae);S.fog.color.copy(S.background);sun.intensity=2.1;sky.intensity=1.74
  sun.target.position.set(0,0,23);sun.position.set(-19,23,36)
@@ -2187,6 +2248,54 @@ function coverTick(under,dt){
  locksBroken++;say('Signal lost · search for tracks');signalEnd=time+1.2
  }
 }
+const goldInk=canvas(128)
+goldInk.drawImage(ink.canvas,0,0)
+goldInk.globalCompositeOperation='source-in'
+goldInk.fillStyle='white';goldInk.fillRect(0,0,128,128)
+const goldPrint=new T.CanvasTexture(goldInk.canvas)
+const scanOrigin=new V()
+let highlightUntil=-1,scanTime=-1,clue=null
+function newestPrint(range){
+ let best=null
+ for(const m of prints){
+  if(time-m.userData.at>=printLife()||m.position.distanceToSquared(ranger)>range*range)continue
+  if(!best||best.userData.at<m.userData.at)best=m
+ }
+ return best
+}
+function readTrail(scan){
+ if(observing||found&&pos.distanceTo(ranger)<=15){say('Maya in range · follow quietly');return}
+ if(scan&&time<scannerAt){say('Scan ready in '+Math.ceil(scannerAt-time)+' s · E to inspect');return}
+ const m=newestPrint(scan?19:3)
+ if(!m){say(scan?'No tracks within 19 m · try the next bend':'Move within 3 m of a print');return}
+ if(scan)scannerAt=time+10
+ scanTime=time;scanOrigin.copy(ranger);highlightUntil=time+5
+ // Copy the observation. The pooled mesh may be reused before the clue expires.
+ clue={...m.userData}
+ ping.copy(m.position);tagUntil=clue.at+printLife();mapNext=0
+ cue(530);cue(690,.12)
+ say(scan?'Trail highlighted · M for search area':'Print inspected · M for search area',1.6)
+}
+function trackReport(){
+ const compass=['S','SE','E','NE','N','NW','W','SW']
+ const dir=compass[(Math.round(clue.yaw*4/pi)+8)%8]
+ return (clue.pace>3?'Running':'Walking')+' '+dir+' · '+Math.floor(time-clue.at)+' s ago'
+}
+function drawTrailClue(c){
+ const age=time-clue.at
+ c.save()
+ c.beginPath();c.rect(18,-70,312,352);c.clip()
+ c.translate(150+ping.x*4,150+ping.z*4)
+ c.rotate(-clue.yaw)
+ const radius=4*Math.min(35,2+age*Math.max(1.5,clue.pace))
+ c.fillStyle='#ffc46036';c.strokeStyle='#ffcf75';c.lineWidth=2
+ c.beginPath();c.moveTo(0,0)
+ const spread=Math.min(pi,.35+age*.12)
+ c.arc(0,0,radius,pi/2-spread,pi/2+spread);c.closePath();c.fill()
+ c.setLineDash([4,5]);c.stroke();c.setLineDash([])
+ c.fillStyle='#ffcf75';c.beginPath();c.moveTo(0,21);c.lineTo(-7,7);c.lineTo(0,10);c.lineTo(7,7);c.fill()
+ c.restore()
+}
 function searchPrints(){
  let best=null
  for(let m of prints)if(time-m.userData.at<(weather===2?4:9)&&m.position.distanceTo(ranger)<19&&(!best||best.userData.at<m.userData.at))best=m
@@ -2206,7 +2315,7 @@ let humanTiger=false, guiding=false, disturbance=0
 const careRange=8
 // Act boundaries use the match clock, independent of frame rate and pauses.
 let act=0,trafficGain
-const actTitles=['Find T37 · morning mist','Guide him home','Hunger · watch the west road','Dawn traffic · bolt at 85']
+const actTitles=['Find Maya · morning mist','Guide her home','Hunger · watch the west road','Dawn traffic · bolt at 85']
 function boltLimit(){return act===4?85:100}
 function tigerPace(){return act===1?.78:act>=3?1.22:1}
 function trafficAt(x){
@@ -2229,7 +2338,7 @@ function paceMatch(){
  if(next!==act){
   act=next;mapNext=0
   hudText('actLabel',act+' / 4   '+actTitles[act-1])
- if(act===3)say(humanTiger?'Hunger · watch the road':'Vet ready · guide T37 away from town',4)
+ if(act===3)say(humanTiger?'Hunger · watch the road':'Vet ready · guide Maya away from town',4)
  if(act===4)say('Final 30s · traffic rising · bolts at 85',5)
   $('remain').classList.toggle('lastAct',act===4)
   if(act>1)cue(330+act*60)
@@ -2262,11 +2371,13 @@ function pressure(amount){
  skills.underPressure=false;stress=60;hearts--;boltUntil=time+2;still=0
  resting=false;voice=jump=dashEnd=-10
  if(!hearts)finishMatch('Welfare failure')
- else say('T37 bolted · give him space',2)
+ else say('Maya bolted · give her space',2)
 }
 // All distances are horizontal metres. Strength is stress per second at source.
 // One crew can quiet one noise source at a time. Both use the same
 // attenuation curve as the map, the stress model and the guide check.
+const footprints=[]
+let search=false,found=false,patrolIndex=0,returnIndex=-1
 let expedition=false,transfer=-1,arrival=0
 const shortStations=[{name:'Trail',x:0,z:20},{name:'Gate',x:0,z:26.8}]
 let stations=shortStations
@@ -2284,10 +2395,12 @@ function dispatchCrew(i){
   const p=stations[i],from=stations[crew]||ranger
   transfer=i;arrival=time+1.6+Math.hypot(p.x-from.x,p.z-from.z)*.14
   crew=-1;mapNext=0;$('calm').hidden=true
+  if(!unlockWanted)capture()
   cue(420);return
  }
  crew=i;mapNext=0
  $('calm').hidden=true
+ if(!unlockWanted)capture()
  say(stations[i].name+' quiet · crew in position')
  cue(510)
 }
@@ -2319,6 +2432,26 @@ function deploy(){
  barrierEnd=time+12;cue(195);cue(145,.14);say('Barricade · 12s')
 }
 
+let trust=0,callUntil=-1,calls=0
+function keeperCall(dt,stride){
+ if(humanTiger)return 0
+ const gap=pos.distanceTo(ranger),quiet=disturbance<=7&&time>=boltUntil
+ const canCall=quiet&&stride<.0001&&gap>=3&&gap<=14
+ if(!canCall)callUntil=-1
+ if(quiet&&gap>=6&&gap<=11&&guiding&&time>=callUntil){
+  const before=trust
+  trust=Math.min(100,trust+dt*20)
+  if(before<100&&trust===100){cue(587);cue(784,.21)}
+ }else if(trust<100&&(!quiet||gap<3))trust=Math.max(0,trust-dt*10)
+ if(trust===100&&stress>=50&&canCall){
+  trust=0;callUntil=time+2;calls++
+  cue(784);cue(587,.21)
+ }
+ const calling=time<callUntil
+ hudText('bondText',calling?'Maya hears you · stay still':trust===100?'Trust full · stop to calm her':'Trust '+Math.floor(trust)+'% · quiet at 6–11 m')
+ $('bondFill').style.width=trust+'%'
+ return calling?12:0
+}
 function welfare(dt,stride,flying){
  for(const [i,lamp] of postLights.entries()){
   lamp.color.setHex(i===crew?0x64ffd2:i===transfer?0xffeba4:0xff8439)
@@ -2339,29 +2472,65 @@ function welfare(dt,stride,flying){
  if(time>=barrierEnd)barrier.visible=false
  if(time<barrierEnd-10)emit(barrier.position,10,30)
  disturbance=noiseAt(pos.x,pos.z)
- pressure(dt*(disturbance-7))
+ pressure(dt*(disturbance-7-keeperCall(dt,stride)))
  if(!resolved)skillTick(dt,stride)
  drawCalm(flying)
 }
 const field=canvas(96),pixels=field.createImageData(96,96)
+let terrain,waypoint
+function clearPin(){
+ waypoint=null;mapNext=0
+ $('clearPin').hidden=true
+ hudText('pinNav','')
+}
+$('clearPin').onclick=clearPin
+$('closeMap').onclick=()=>tool('KeyT')
+$('heat').onclick=e=>{
+ const rect=$('heat').getBoundingClientRect()
+ const x=(e.clientX-rect.left)*100/rect.width-44
+ const z=(e.clientY-rect.top)*100/rect.height-61
+ if(x<=-32||x>=45||z<=-55||z>=33){hudText('pinHint','Choose a spot inside the reserve');return}
+ waypoint=new V(x,0,z);mapNext=0
+ $('clearPin').hidden=false
+}
+function navigate(){
+ if(waypoint){
+  const distance=Math.hypot(waypoint.x-ranger.x,waypoint.z-ranger.z)
+  const turn=wrap(Math.atan2(waypoint.x-ranger.x,waypoint.z-ranger.z)-pan)
+  const bearing=Math.abs(turn)<.1?'Ahead':(turn>0?'Left ':'Right ')+Math.round(Math.abs(turn)*180/pi)+'°'
+  const hint='Waypoint · '+bearing+' · '+Math.ceil(distance)+' m'
+  hudText('pinHint',hint);hudText('pinNav',$('calm').hidden?hint:'')
+  if(distance<1.8){clearPin();say('Waypoint reached')}
+ }else hudText('pinHint','Click the map to set a waypoint')
+}
 function drawCalm(flying){
+ navigate()
  if($('calm').hidden||time<mapNext)return
  mapNext=time+.1
  const c=$('heat').getContext('2d')
- c.drawImage(mapBase.canvas,0,0,300,300)
+ c.save()
+ terrain??=terrainMap(trees,points,patrol)
+ c.drawImage(terrain,0,0)
+ c.setTransform(2.25,0,0,2.25,58.5,211.5)
  for(let j=0;j<96;j++)for(let i=0;i<96;i++){
-  const value=noiseAt((i-47.5)*75/96,(j-47.5)*75/96)
+  const value=noiseAt((i-47.5)*100/96+6,(j-47.5)*100/96-11)
   const k=4*(j*96+i),d=pixels.data
   d[k]=value>7?255:48;d[k+1]=value>7?Math.max(59,212-4*value):184
-  d[k+2]=value>7?47:146;d[k+3]=value>7?195:65
+  d[k+2]=value>7?47:146;d[k+3]=value>7?195:0
  }
- field.putImageData(pixels,0,0);c.drawImage(field.canvas,0,0,300,300)
+ field.putImageData(pixels,0,0);c.drawImage(field.canvas,-26,-94,400,400)
  const mark=(p,color,label,r=4)=>{
   const x=150+p.x*4,y=150+p.z*4
   c.beginPath();c.arc(x,y,r,0,pi*2);c.fillStyle=color;c.strokeStyle='#10231a';c.lineWidth=2;c.fill();c.stroke()
-  c.font='bold 11px Arial';c.strokeText(label,x+6,y-5);c.fillText(label,x+6,y-5)
+  c.font='bold 12px Segoe UI';c.lineWidth=3
+  const tx=x>310?x-10-c.measureText(label).width:x+8
+  c.strokeText(label,tx,y-5);c.fillText(label,tx,y-5)
  }
- c.fillStyle='#ff795a';c.fillRect(21,14,2,272)
+ if(waypoint){
+  c.save();c.setLineDash([4,4]);c.strokeStyle='#95deff';c.lineWidth=1.5
+  c.beginPath();c.moveTo(150+ranger.x*4,150+ranger.z*4);c.lineTo(150+waypoint.x*4,150+waypoint.z*4);c.stroke();c.restore()
+  mark(waypoint,'#93ddff','Pin',5)
+ }
  mark({x:0,z:29},'#a6ffbe','Home')
  if(expedition){
   c.strokeStyle='#ffe3a1';c.lineWidth=1.6;c.beginPath()
@@ -2374,7 +2543,7 @@ function drawCalm(flying){
   const y=150+p.z*4
   c.fillStyle=i===crew?'#96ffc8':'#ffb373'
   c.textAlign='right';c.font='bold 12px Arial'
-  c.fillText(p.name,150+p.x*4-16,y+4);c.textAlign='left'
+  c.strokeStyle='#11251f';c.lineWidth=3;c.strokeText(p.name,150+p.x*4-16,y+4);c.fillText(p.name,150+p.x*4-16,y+4);c.textAlign='left'
   const button=stationButton(p)
   button.disabled=transfer>=0||i===crew
   if(expedition){
@@ -2394,12 +2563,19 @@ function drawCalm(flying){
  }
  if(barrier.visible)mark(barrier.position,'#fff','Gate')
  if(time<alarmEnd)mark(alarm,'#ffb866','Siren')
- mark(ranger,'#fff','Lead')
- if(!humanTiger||observing)mark(pos,'#ffcf61','T37')
- else if(time<tagUntil)mark(ping,'#ffcf61','Last')
- hudText('trend',transfer>=0?'Crew moving to '+stations[transfer].name:trafficAt(pos.x)>7?'Road noise · move east':disturbance>7?'Stress rising':'Quiet · recovering')
+ const tracking=search&&clue&&time<tagUntil&&!observing
+ if(tracking)drawTrailClue(c)
+ mark(ranger,'#fff','You',5)
+ c.save();c.translate(150+ranger.x*4,150+ranger.z*4);c.rotate(-pan)
+ c.fillStyle='#fff';c.strokeStyle='#122d23';c.lineWidth=2;c.beginPath();c.moveTo(-6,6);c.lineTo(0,18);c.lineTo(6,6);c.closePath();c.stroke();c.fill();c.restore()
+ if(!humanTiger&&(!search||found&&pos.distanceTo(ranger)<15)||observing)mark(pos,'#ffcf61','Maya')
+ else if(time<tagUntil)mark(ping,'#ffcf61',tracking?'Print':'Last')
+ c.restore()
+ hudText('mapLegend',tracking?'Gold = estimated search area':'Orange = pressure · Blue = sight')
+ hudText('trend',tracking?trackReport():transfer>=0?'Crew moving to '+stations[transfer].name:trafficAt(pos.x)>7?'Road noise · move east':disturbance>7?'Stress rising':'Quiet · recovering')
 }
 function eligibility(){
+ if(biteTime>0)return 'Back away from Maya'
  if(!humanTiger&&time<120)return 'Vet arrives in '+Math.ceil(120-time)+'s'
  if(interventionUsed)return 'Intervention used'
  if(time<boltUntil||stress>=50)return 'Wait for stress below 50'
@@ -2433,8 +2609,9 @@ function say(s,d=1.6){signal=s;signalEnd=time+d}
 let aimScale=1,frameAverage=17,lastTune=0,limit=1,ratio=1,unlockWanted=true
 const locked=()=>document.pointerLockElement===$('view')
 function capture(){
- if(!duel||paused||resolved||locked())return
- try{ $('view').requestPointerLock()?.catch(()=>{}) }catch{}
+ if(!duel||paused||resolved||locked()||!$('calm').hidden)return
+ unlockWanted=false
+ try{ $('view').requestPointerLock?.()?.catch(()=>{}) }catch{}
 }
 function release(){dragLook=false;if(locked())document.exitPointerLock()}
 function tuneAim(v){
@@ -2450,7 +2627,13 @@ document.addEventListener('pointerlockchange',()=>{
 
  if(!duel)return
  dragLook=false
- $('aimHelp').textContent=locked()?'Mouse look · Right zoom · M release':'Right-drag look · Wheel zoom · M lock'
+ if(locked()){
+  if(unlockWanted||paused||resolved||!$('calm').hidden){release();return}
+ }else if(!paused&&!resolved&&$('calm').hidden){
+  unlockWanted=true
+  say('Click the forest to resume mouse look',2)
+ }
+ $('aimHelp').textContent=locked()?'Mouse look · Right zoom · F release':'Right-drag look · Wheel zoom · F lock'
 })
 let fineAim=false
 // Rescue posts stand against the enclosure wall, leaving the gate lane clear.
@@ -2497,13 +2680,17 @@ window.addEventListener('keydown',e=>{if(duel&&!paused&&e.code==='KeyH')precisio
 window.addEventListener('keyup',e=>{if(e.code==='KeyH')precision(false)})
 let scopeGain=1
 $('zoomGain').oninput=e=>{scopeGain=+e.target.value;$('zoomValue').textContent=scopeGain.toFixed(1)+'×'}
+let lastLook=-10
 function mouseAim(e){
+ if(!e.movementX&&!e.movementY)return
+ lastLook=time
  const sticky=aimTarget==='head'?.68:aimTarget==='body'?.80:1
- [pan,tilt]=aim(e,{aimScale:aimScale*sticky,scope,scopeGain,fineAim,rangerCam,pan,tilt,pi})
+ ;[pan,tilt]=aim(e,{aimScale:aimScale*sticky,scope,scopeGain,fineAim,rangerCam,pan,tilt,pi})
 }
 
 document.addEventListener('mousemove',e=>{
- if(duel&&!paused&&!resolved&&locked())mouseAim(e)
+ if(!duel||paused||resolved||!$('calm').hidden)return
+ if(locked()||(!unlockWanted&&!dragLook&&e.target===$('view')))mouseAim(e)
 })
 let sampleTime=0,frames=0,shadowStamp=-5
 let slowSamples=0
@@ -2531,7 +2718,14 @@ for(let id of ['climate','skyTime']){let select=$(id);try{let saved=localStorage
 function launchMatch(){
  if(live)return
  humanTiger=$('role').value==='versus'
+ $('bond').hidden=humanTiger
+ search=$('role').value==='search'
  expedition=$('role').value==='field'
+ if(search){
+  ranger.set(0,0,-22);pan=pi;heading=angle=-pi/2
+  patrolIndex=1
+  ping.set(0,0,-45);tagUntil=180
+ }
  stations=expedition?fieldStations:shortStations
  if(expedition){
   postLights=installPosts(S,fieldStations,solid,blocked,shadow)
@@ -2544,14 +2738,14 @@ function launchMatch(){
   el.hidden=false;el.textContent='Quiet '+p.name+' · '+(i+3)
   el.onclick=()=>dispatchCrew(i)
  })
- $('roleName').textContent=expedition?'01 / T37 · EXPEDITION':humanTiger?'01 / T37 · EVADE':'01 / T37 · AI'
+ $('roleName').textContent=expedition?'01 / MAYA · EXPEDITION':humanTiger?'01 / MAYA · EVADE':'01 / MAYA'
  $('guideBtn').hidden=humanTiger
- $('fieldKeys').textContent=expedition?'V camera · T map · 3–6 crew':humanTiger?'WASD move · C hide · Q dash · V view':'Hold G or toggle Guide · Stay below 50'
+ $('fieldKeys').textContent=humanTiger?'Arrows · R Shift sprint · Space jump · C hide':search?'WASD · Shift sprint · M map · F mouse look':'V camera · M map · G guide'
  duel=true;explore=true;solo=true;start(false);time=0;gateZone.visible=townLine.visible=true
  $('hud').hidden=true;$('versus').hidden=false
  document.body.classList.add('match');climate()
- $('switchCamera').hidden=humanTiger
- selectCamera(expedition?'tiger':'split')
+ $('switchCamera').hidden=humanTiger||search
+ selectCamera(humanTiger?'split':search?'lead':'tiger')
  officer=leadRig||staff[0].parent.clone();officer.position.copy(ranger);S.add(officer);bootShadow=shadow(0,5,1.1,1.1)
  if(!leadRig){
   const kit=veterinaryKit()
@@ -2577,8 +2771,10 @@ function tool(k){
  if(resolved)return
  if(/^Digit[3-6]$/.test(k)){dispatchCrew(Number(k.slice(-1))-3);return}
  if(k==='KeyT'){
+  if(locked())release()
   $('calm').hidden=!$('calm').hidden;mapNext=0
   if(!$('calm').hidden)drawCalm(time<flightAt-20)
+  else if(!unlockWanted)capture()
   return
  }
  if(k==='Digit1'){
@@ -2595,6 +2791,7 @@ function tool(k){
  say('Drone hovering · 6s')
  cue(620)
  }
+ if(search&&(k==='KeyE'||k==='KeyY')){readTrail(k==='KeyY');return}
  if(k==='KeyY'&&time>=scannerAt){
  scannerAt=time+10
  if(concealed)searchPrints();else if(ranger.distanceTo(pos)<19){ping.copy(pos);tagUntil=Math.max(tagUntil,time+3);say('Tracks found · last position')}
@@ -2603,11 +2800,12 @@ function tool(k){
  if(k==='KeyK')intervene()
 }
 const explanations={
- 'Guided home':'T37 entered the recovery enclosure under his own power.',
- 'Sedated safely':'The team waited until T37 was calm, still and within reach.',
- 'Timeout':'Three minutes elapsed before T37 reached safety.',
- 'Town breach':'T37 crossed the western road boundary.',
- 'Welfare failure':'Three bolts exhausted T37. The team stopped the rescue for his welfare.'
+ 'Guided home':'You whistle twice. Maya steps through the gate. A small head rises from the grass and her cub runs to meet her.',
+ 'Sedated safely':'The vet takes over. Inside the enclosure, a keeper stays with her cub until Maya wakes.',
+ 'Timeout':'Three minutes elapsed before Maya reached safety.',
+ 'Ranger bitten':'Maya bit the ranger. The team called off the rescue. Stay at least 3 m away and retreat at the growl.',
+ 'Town breach':'Maya crossed the western road boundary.',
+ 'Welfare failure':'Three bolts exhausted Maya. The team stopped the rescue for her welfare.'
 }
 let clockArmed=false,deadlineHandle
 function expireMatch(){
@@ -2621,11 +2819,11 @@ function finishMatch(result){
  ambience?.stop();if(ac)ac.suspend().catch(()=>{})
  $('versus').hidden=true
  const success=result==='Guided home'||result==='Sedated safely'
- $('end').querySelector('small').textContent=success?'RESCUE COMPLETE':humanTiger&&result==='Timeout'?'T37 EVADED THE TEAM':'RESCUE FAILED'
+ $('end').querySelector('small').textContent=success?'RESCUE COMPLETE':humanTiger&&result==='Ranger bitten'?'MAYA WINS':humanTiger&&result==='Timeout'?'Maya EVADED THE TEAM':'RESCUE FAILED'
  $('end').querySelector('h1').textContent=result
  $('end').querySelector('p').textContent=explanations[result]
  const earned=rating(success,3-hearts,skills.road)
- $('stars').replaceChildren(...['Captured','Gentle','Safe'].map((name,i)=>{
+ $('stars').replaceChildren(...['Rescued','Gentle','Safe'].map((name,i)=>{
   const el=document.createElement('span')
   el.className=earned[i]?'earned':'empty'
   el.textContent=(earned[i]?'★ ':'☆ ')+name
@@ -2637,9 +2835,50 @@ function finishMatch(result){
  $('result').textContent='Welfare score '+score+' / 100  ·  '+(3-hearts)+' bolts'
  $('end').hidden=false
  const restScene=result==='Sedated safely'||result==='Welfare failure'
+ $('end').dataset.home=String(result==='Guided home')
+ if(!humanTiger)$('result').textContent+=' · '+calls+' calming calls'
  $('skipSleep').hidden=!restScene
  if(restScene)motions['Idle_Lie Prone'].reset().play()
+ else if(result==='Guided home')prepareReunion()
+ else if(result==='Ranger bitten'){
+  $('end').animate([{boxShadow:'inset 0 0 140px #cc401d'},{boxShadow:'none'}],550)
+  done=true
+ }
  else done=true
+}
+// The guide band starts at 3 m. Breaking contact resets the entire warning.
+let biteTime=0
+function canBite(distance){
+ if(distance>=3||time<boltUntil||time-jump<.85||Math.hypot(pos.x+14,pos.z+10)<3.6)return false
+ for(let i=1;i<16;i++){
+  const f=i/16
+  if(blocked(pos.x+(ranger.x-pos.x)*f,pos.z+(ranger.z-pos.z)*f,.2))return false
+ }
+ return true
+}
+function updateBite(dt,distance){
+ const warning=$('biteWarning')
+ if(!canBite(distance)){
+  biteTime=0;warning.hidden=true
+  return
+ }
+ if(!biteTime){
+  resting=false;dashEnd=-10
+  motions.Howl.reset().play()
+  if(!muted)sound(true)
+  warning.hidden=false
+ }
+ biteTime+=dt
+ const face=Math.atan2(ranger.x-pos.x,ranger.z-pos.z)
+ heading+=T.MathUtils.clamp(wrap(face-heading),-8*dt,8*dt)
+ speed=0
+ warning.style.setProperty('--danger',Math.min(100,100*biteTime/.9)+'%')
+ if(biteTime>.9){
+  const step=Math.min(Math.max(0,distance-1.45),7*Math.min(dt,biteTime-.9))
+  pos.x+=Math.sin(face)*step
+  pos.z+=Math.cos(face)*step
+  tigerShake=.75
+ }
 }
 function boundary(){
  if(time>=180)return finishMatch('Timeout')
@@ -2647,7 +2886,34 @@ function boundary(){
  if(Math.abs(pos.x)<=2.5&&pos.z>=28)return finishMatch('Guided home')
 }
 function steerTiger(d,wet,now){
+ if(search&&now>=boltUntil&&returnIndex<2){
+  const gap=pos.distanceTo(ranger)
+  if(!found&&gap<=13){
+   found=true;say('Maya spotted · Guide from 6–11 m',3);cue(660)
+  }
+  if(found&&gap<=15){clue=null;ping.copy(pos);tagUntil=time+10}
+  if(returnIndex<0){
+   // Complete the forest circuit up to its western exit. A guide cannot
+   // summon Maya across the map, and a sprint at close range scares her.
+   const [x,z]=patrol[patrolIndex]
+   if(Math.hypot(x-pos.x,z-pos.z)<1.5){
+    if(patrolIndex===2&&guiding)returnIndex=0
+    else patrolIndex=(patrolIndex+1)%patrol.length
+   }
+  }
+  const home=[[-22,-15],[-15,5]]
+  const [x,z]=returnIndex<0?patrol[patrolIndex]:home[returnIndex]
+  const turn=wrap(Math.atan2(x-pos.x,z-pos.z)-heading)
+  const flee=gap<5||charging&&gap<10
+  const target=flee?6.3:guiding?(gap>10?.7:1.35):returnIndex>=0?0:3.6
+  heading+=T.MathUtils.clamp(turn,-5*d,5*d)
+  speed=T.MathUtils.damp(speed,target*Math.max(0,Math.cos(turn)),6,d)
+  if(returnIndex>=0&&Math.hypot(x-pos.x,z-pos.z)<1.6)returnIndex++
+  return
+ }
+
  [heading,speed]=steer(d,wet,now,{boltUntil,pos,ranger,guiding,act,time,followGuide,keys,points,noiseAt,wrap,heading,tigerPace})
+ if(search&&guiding&&pos.distanceTo(ranger)>10)speed=Math.min(speed,.85)
 }
 
 function updateRanger(dt){
@@ -2656,14 +2922,18 @@ function updateRanger(dt){
  let steering=Math.min(dt,.1)*(fineAim?.38:1)
  pan+=turn*steering*(scope?.6:2.25);tilt=T.MathUtils.clamp(tilt+up*steering*(scope?.28:.8),-1.1,1.1)
  const gap=pos.distanceTo(ranger)
- const assisted=expedition&&(walkHeld||keys.KeyB&&keys.ArrowUp)&&!turn&&!dragLook&&!keys.KeyJ&&!keys.KeyL
+ if(search&&found){
+  if(!footprints.length||footprints.at(-1).distanceTo(pos)>.6)footprints.push(pos.clone())
+  while(footprints.length>32||footprints.length>1&&ranger.distanceTo(footprints[0])<1.5)footprints.shift()
+ }
+ const assisted=((search&&found)||expedition)&&(walkHeld||keys.KeyB&&keys.ArrowUp)&&!turn&&!dragLook&&!keys.KeyJ&&!keys.KeyL
  let travelPan=pan
  if(assisted){
   const here=trailProgress(ranger),ahead=trailProgress(pos)
-  const target=ahead>here+3&&Math.abs(here-ahead)<22?routePoint(here+2.7):pos
+  const target=search?footprints[0]:ahead>here+3&&Math.abs(here-ahead)<22?routePoint(here+2.7):pos
   // Follow the bends instead of cutting through trees at the hairpin.
   travelPan=Math.atan2(target.x-ranger.x,target.z-ranger.z)
-  pan+=wrap(Math.atan2(pos.x-ranger.x,pos.z-ranger.z)-pan)*(1-Math.exp(-5*dt))
+  if(time-lastLook>1.5)pan+=wrap(Math.atan2(pos.x-ranger.x,pos.z-ranger.z)-pan)*(1-Math.exp(-5*dt))
  }
  let forward=(walkHeld?1:keys.ArrowUp||0)-(keys.ArrowDown||0),side=(keys.KeyJ||0)-(keys.KeyL||0)
  // Keep manual inputs independent. Releasing and pressing again inside the
@@ -2676,7 +2946,7 @@ function updateRanger(dt){
  charging=!!(keys.KeyN&&forward>0&&!walkHeld&&!keys.KeyB&&!scope&&!exhausted&&runPower>0)
  if(charging)readyAt=time+.28
  let n=Math.ceil(dt*60),d=(charging?6.4:(walkHeld||keys.KeyB)?1.15:scope?1.8:4.35)*dt/Math.max(n,1)/Math.max(1,Math.hypot(forward,side))
- function legal(x,z){for(let k=-.85;k<1.6;k+=.48)if(Math.hypot(pos.x+k*Math.sin(heading)-x,pos.z+k*Math.cos(heading)-z)<.85)return false;return Math.abs(x)<33&&Math.abs(z)<33&&!blocked(x,z,.36)&&Math.hypot(x+14,(z+10)*1.04)>3.8&&Math.hypot(pos.x-x,pos.z-z)>1.25}
+ function legal(x,z){for(let k=-.85;k<1.6;k+=.48)if(Math.hypot(pos.x+k*Math.sin(heading)-x,pos.z+k*Math.cos(heading)-z)<.85)return false;return x> -33&&x<45&&z> -55&&z<33&&!blocked(x,z,.36)&&Math.hypot(x+14,(z+10)*1.04)>3.8&&Math.hypot(pos.x-x,pos.z-z)>1.25}
  for(let i=0;i<n;i++){
  let x=ranger.x+d*(forward*Math.sin(travelPan)-side*Math.cos(travelPan)),z=ranger.z+d*(forward*Math.cos(travelPan)+side*Math.sin(travelPan))
  if(legal(x,ranger.z))ranger.x=x
@@ -2692,7 +2962,7 @@ function updateRanger(dt){
  lean=T.MathUtils.damp(lean,charging?.15:.045*pace,9,dt)
  lift=T.MathUtils.damp(lift,scope||recoil()>.01||(!interventionUsed&&pace<.15&&!eligibility())?1:0,12,dt)
  stridePhase+=Math.min(.65,stride)*(charging?2.45:3.7)*(forward<0?-1:1)
- officer.position.copy(ranger);officer.position.y=-.014*pace*Math.sin(stridePhase)**2
+ officer.position.copy(ranger);officer.position.y=ranger.y-.014*pace*Math.sin(stridePhase)**2
  officer.rotation.order='YXZ'
  officer.rotation.x=lean
  officer.rotation.z=-lateral*pace*.064+.017*pace*Math.sin(stridePhase)
@@ -2725,7 +2995,7 @@ function updateRanger(dt){
  drone.visible=flying
  if(flying)drone.position.copy(hover)
  observing=flying&&!concealed&&Math.hypot(pos.x-hover.x,pos.z-hover.z)<=revealRadius
- if(observing){tagUntil=flightAt-20;ping.copy(pos)}
+ if(observing){clue=null;tagUntil=flightAt-20;ping.copy(pos)}
 
  let left=Math.ceil(180-time);$('remain').style.background=left<=10?'#a83520':left<=30?'#80521c':'#102822'
  const clock=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
@@ -2736,31 +3006,45 @@ function updateRanger(dt){
  }
  welfare(dt,stride,flying)
  if(resolved)return
+ if(biteTime>=1.14&&canBite(pos.distanceTo(ranger))){
+  finishMatch('Ranger bitten');return
+ }
  hudText('vitals','Stress '+Math.floor(stress)+' / '+boltLimit()+'   ·   Welfare '+'♥'.repeat(hearts)+'♡'.repeat(3-hearts))
+ $('stressRail').style.setProperty('--limit',5000/boltLimit()+'%')
+ $('versus').dataset.urgent=String(time>=150)
  $('stress').style.width=Math.min(100,100*stress/boltLimit())+'%'
  $('stress').style.background=stress>=boltLimit()-25?'#ff9466':stress>=50?'#ffc66b':'#8be5c0'
  const dist=pos.distanceTo(ranger)
- hudText('evade',time<boltUntil?'Bolting · back away':pos.x< -25?'Town road to the west!':disturbance>7?'Too noisy · slow down':humanTiger?(concealed?'Under cover':'Evade until time runs out'):guiding?'Following the guide':stress>=50?'Give him quiet':dist>14?'Move within 14 m':dist<3?'Too close · step back':'Click Guide or hold G')
+ hudText('evade',time<boltUntil?'Bolting · back away':pos.x< -25?'Town road to the west!':disturbance>7?'Too noisy · slow down':humanTiger?(concealed?'Under cover':'Evade until time runs out'):guiding?'Following the guide':stress>=50?'Give her quiet':dist>14?'Move within 14 m':dist<3?'Too close · step back':'Click Guide or hold G')
  coach(dist)
- if(!expedition)hudText('runStatus','T37 '+dist.toFixed(1)+' m away · Gate '+Math.round(Math.hypot(pos.x,pos.z-28))+' m')
- hudText('care',humanTiger?(eligibility()||'Safe to sedate'):disturbance>7?'Noise rising':'Quiet')
+ if(!expedition)hudText('runStatus','Maya '+dist.toFixed(1)+' m away · Gate '+Math.round(Math.hypot(pos.x,pos.z-28))+' m')
+ if(search&&(!found||dist>15)){
+  hudText('actLabel','01 / NORTH WOODS')
+  hudText('runStatus',time<scannerAt?'Scan in '+Math.ceil(scannerAt-time)+' s · U drone':'Y scan for tracks · U drone')
+  hudText('evade',clue&&time<tagUntil?trackReport():time<tagUntil?'M map · gold marks the last sighting':'Trail cold · scan again near a bend')
+  hudText('tips',newestPrint(3)?'E · Inspect nearby pawprints':'Follow the forest trail · Y to scan')
+  $('spacing').hidden=true
+ }
+ hudText('care',scope||humanTiger?(eligibility()||(aimTarget==='body'?'Left click · safe dart':'Aim at body')):disturbance>7?'Noise rising':'Quiet')
  hudText('signal',time<signalEnd?signal:'')
  $('lens').hidden=!scope||!humanTiger&&perspective!=='split'
 
  let delta=wrap(Math.atan2(ping.x-ranger.x,ping.z-ranger.z)-pan)
- hudText('bearing',time<tagUntil?(observing?'LIVE · ':'LAST SEEN · ')+(Math.abs(delta)<.09?'Ahead':(delta>0?'◀ Left ':'Right ▶ ')+Math.round(Math.abs(delta)*180/pi)+'°')+'   /   '+Math.round(ping.distanceTo(ranger))+' m':'')
+ hudText('bearing',time<tagUntil?(observing?'LIVE · ':clue?'PAWPRINT · ':'LAST SEEN · ')+(Math.abs(delta)<.09?'Ahead':(delta>0?'◀ Left ':'Right ▶ ')+Math.round(Math.abs(delta)*180/pi)+'°')+'   /   '+Math.round(ping.distanceTo(ranger))+' m':'')
 }
 let perspective='split'
 function selectCamera(view){
  perspective=view
  $('versus').dataset.camera=view
- $('switchCamera').textContent=({tiger:'T37 cam',lead:'Lead cam',split:'Split view'})[view]+'  ↻'
+ $('switchCamera').textContent=({tiger:'Maya cam',lead:'Lead cam',split:'Split view'})[view]+'  ↻'
  C.fov=view==='tiger'?49:58
 }
 function cycleCamera(){
- if(!duel||humanTiger||paused||resolved)return
+ if(!duel||humanTiger||search||paused||resolved)return
  scope=false
  selectCamera(perspective==='tiger'?'lead':perspective==='lead'?'split':'tiger')
+ if(perspective==='lead')capture()
+ else{unlockWanted=true;release()}
 }
 $('switchCamera').onclick=cycleCamera
 function split(){
@@ -2807,10 +3091,10 @@ function drawBoth(){
  if(watchTiger)render(C,0,splitView?half:pw,wantShadow)
  officer.visible=bootShadow.visible=false;tiger.visible=true
  // Keep zoom and versus in first person. Pull in near solid scenery.
- if(!splitView&&!watchTiger&&!humanTiger){
+ if(!scope&&(splitView||!watchTiger)){
   const eye=rangerCam.position.clone(),focus=new V(0,0,-10).applyQuaternion(rangerCam.quaternion).add(eye)
   for(let i=1;i<=12;i++){
-   const p=new V((.085-.027*lift)*i,(.055-.035*lift)*i,(.265-.117*lift)*i).applyQuaternion(rangerCam.quaternion).add(eye)
+   const p=new V((.074-.027*lift)*i,(.077-.04*lift)*i,(.355-.15*lift)*i).applyQuaternion(rangerCam.quaternion).add(eye)
    if(p.y<.45||blocked(p.x,p.z,.22))break
    rangerCam.position.copy(p)
   }
@@ -2836,11 +3120,47 @@ function drawBoth(){
   R.setRenderTarget(null);R.setViewport(0,0,lw,lh);R.render(postScene,postCam)
  }else R.setViewport(0,0,lw,lh)
 }
+let cub,cubMixer,cubWalk,cubStand
+function prepareReunion(){
+ cub=new T.Group()
+ const rig=cloneRig(body)
+ rig.position.y=0
+ cub.add(rig);S.add(cub)
+ cub.scale.setScalar(.44)
+ cubMixer=new T.AnimationMixer(rig)
+ cubWalk=cubMixer.clipAction(walk.getClip()).play()
+ cubStand=cubMixer.clipAction(motions.Stand.getClip()).play()
+ cubStand.timeScale=0
+ turns.reset()
+ for(const [name,a] of Object.entries(motions))a.weight=+(name==='Stand')
+ motions.Stand.timeScale=0
+ pos.set(0,0,29);tiger.rotation.set(0,-1.2,0)
+ cub.rotation.y=1.94
+}
+function reunion(t,dt){
+ const approach=T.MathUtils.smoothstep(t,0,2.6)
+ cub.position.set(-3.3+1.25*approach,0,30.28-.53*approach)
+ cubStand.weight=T.MathUtils.smoothstep(t,2,2.6)
+ cubWalk.weight=1-cubStand.weight
+ cubStand.time=cubStand.getClip().duration*(.066+.02*Math.sin(3*t))
+ cubMixer.update(dt*1.6)
+ motions.Stand.time=motions.Stand.getClip().duration*(.066+.022*Math.sin(t*2))
+ body.scale.y=1-.08*approach
+ mix.update(dt);ground()
+ cub.children[0].position.y=body.position.y
+ C.aspect=innerWidth/innerHeight;C.fov=39;C.updateProjectionMatrix()
+ const focus=-.75-Math.min(1.25,.72*C.aspect)
+ C.position.set(focus,1.05,33.8-.7*approach)
+ C.lookAt(focus,.64,29.3)
+ R.render(S,C)
+ if(t>=4)done=true
+}
 function finale(dt){
  // The result is already visible. This short sleep animation never delays it.
  if(done)return
  const t=time-finishAt
  officer.visible=bootShadow.visible=drone.visible=false;tiger.visible=true
+ if(resolved==='Guided home')return reunion(t,dt)
  for(const [name,action] of Object.entries(motions)){
   action.weight=T.MathUtils.damp(action.weight,+(name==='Idle_Lie Prone'),3,dt)
   action.timeScale=.65
@@ -2866,17 +3186,17 @@ $('skipSleep').onclick=()=>{done=true;$('skipSleep').hidden=true}
 let followGuide=false,walkHeld=false,backStep=false
 function routeCaption(){
  const mode=$('role').value
- $('routeInfo').textContent=mode==='field'?'Bamboo grove to recovery yard · 4 noise zones':mode==='versus'?'Two players · evade the rescue lead until time runs out':'Short trail · 2 noise zones · recommended for first play'
+ $('routeInfo').textContent=mode==='search'?'North woods · find Maya, then guide her home':mode==='field'?'Bamboo grove to recovery yard · 4 noise zones':mode==='versus'?'Two players · evade the rescue lead until time runs out':'Short trail · 2 noise zones · recommended for first play'
 }
 $('role').onchange=routeCaption
 routeCaption()
 $('start').onclick=event=>{
- const vs=$('role').value==='versus',field=$('role').value==='field'
- $('introTitle').textContent=vs?'Rescue lead vs T37':field?'From bamboo grove to home':'Bring T37 back safely'
- $('plan').textContent=vs?'Lead uses arrows and K. Tiger uses WASD to evade for 3 minutes.':'Click Guide. Hold Walk 3–14 m behind. Stop at noise.'
- $('briefMap').textContent=vs?'Lead tracks with U. Tiger hides with C.':field?'Use Map to quiet the next orange zone. One crew, four posts.':'On Map, move one crew from Trail to Gate.'
- $('briefWin').textContent=vs?'Lead wins by enclosure or safe sedation (K). Tiger wins only at timeout.':'Win at the green enclosure. After two minutes, safe sedation (K) also wins.'
- $('briefCare').textContent=field?'Keep 6–11 m away. Release Walk when the crew moves.':'Stay below 50 stress. Stop when he needs quiet.'
+ const hunt=$('role').value==='search',vs=$('role').value==='versus',field=$('role').value==='field'
+ $('introTitle').textContent=hunt?'Search the north woods':vs?'Ranger vs Maya':field?'Maya is in the bamboo grove':'Maya knows your whistle'
+ $('plan').textContent=vs?'Ranger uses WASD and K. Tiger uses arrows to evade for 3 minutes.':hunt?'Click Guide within 13 m. Hold Walk to follow. M opens the map.':'Click Guide. Hold Walk 3–14 m behind. Stop at noise.'
+ $('briefMap').textContent=hunt?'WASD move · mouse to look. Y scans tracks. E reads prints up close.':vs?'U drone · M map. Tiger hides with C and dashes with Q.':field?'Use Map to quiet the next orange zone. One crew, four posts.':'On Map, move one crew from Trail to Gate.'
+ $('briefWin').textContent=vs?'Lead wins by enclosure or safe sedation (K). Tiger wins on a bite or timeout.':'Win at the green enclosure. After two minutes, safe sedation (K) also wins.'
+ $('briefCare').textContent=vs?'Stay below 50 stress for safe sedation.':'Guide quietly at 6–11 m. At full trust, stop in quiet at 50 stress to whistle.'
  $('intro').showModal()
  const ok=!R.getContext().isContextLost()
  $('begin').disabled=!ok
@@ -2891,7 +3211,10 @@ $('start').onclick=event=>{
  }catch{hudText('audioCheck','Audio unavailable')}
 }
 $('cancelBrief').onclick=()=>$('intro').close()
-$('begin').onclick=()=>{$('intro').close();launchMatch();$('begin').blur();$('start').blur()}
+$('begin').onclick=event=>{
+ $('intro').close();launchMatch();$('begin').blur();$('start').blur()
+ if(event.isTrusted&&(search||humanTiger))capture()
+}
 $('advanced').onclick=()=>pauseGame(true)
 $('guideBtn').onclick=()=>{followGuide=!followGuide}
 
@@ -2907,10 +3230,16 @@ for(const button of document.querySelectorAll('[data-tool]'))button.onclick=()=>
  const k=button.dataset.tool
  pauseGame(false);tool(k)
 }
+$('quietNow').onclick=()=>{
+ const zone=routeNoise()
+ if(zone>=0&&time>=boltUntil)dispatchCrew(zone)
+}
 function coach(distance){
  hudText('walk',!humanTiger&&(walkHeld?backStep:distance<3.8)?'Back up':'Hold Walk')
  const zone=routeNoise()
  const waiting=transfer<0&&zone>=0&&time>=boltUntil
+ $('quietNow').hidden=!waiting||!$('calm').hidden
+ if(waiting)hudText('quietNow','Send crew to '+stations[zone].name+'  ·  '+(zone+3))
  $('mapBtn').classList.toggle('pulse',waiting&&$('calm').hidden)
  if(waiting)hudText('evade','Noise ahead · quiet the '+stations[zone].name.toLowerCase())
  showCoach(distance,{expedition,station:waiting?stations[zone].name:'',bolting:time<boltUntil,followGuide,keys,time,humanTiger,stress,walkHeld,scope})
@@ -2933,17 +3262,28 @@ $('view').onpointerdown=e=>{
  if(!duel)return oldDown(e)
  if(paused||resolved)return
  if(e.button===1){e.preventDefault();tool('KeyU');return}
- if(locked()){if(e.button===2)scope=!scope;return}
+ if(!$('calm').hidden)return
+ if(e.button===0&&perspective!=='tiger'&&!locked()&&!scope){
+  capture();return
+ }
+ if(e.button===0&&(perspective!=='tiger'||scope)){
+  if(perspective==='split'&&!locked()&&e.clientX<innerWidth/2)return
+  if(!scope){say('Aim with O or scroll up first');return}
+  if(eligibility()){say(eligibility());return}
+  if(aimTarget!=='body'){say('Centre the reticle on her body');return}
+  intervene();return
+ }
+ if(locked()){if(e.button===2)scope=true;return}
  if(e.button===2){if(perspective==='split'&&e.clientX<innerWidth/2)return;if(perspective==='tiger'&&!scope)selectCamera('lead');dragLook=true;try{$('view').setPointerCapture(e.pointerId)}catch{}}
 
 
 }
 $('view').onpointermove=e=>{
  if(!duel)return oldMove(e)
- if(!locked()&&!paused&&!resolved&&dragLook)mouseAim(e)}
+ if(!locked()&&!paused&&!resolved&&$('calm').hidden&&dragLook)mouseAim(e)}
 
 
-window.addEventListener('mouseup',e=>{if(e.button===2)dragLook=false})
+window.addEventListener('mouseup',e=>{if(e.button===2){dragLook=false;if(locked())scope=false}})
 window.addEventListener('pointerup',e=>{if(e.button===2)dragLook=false})
 window.addEventListener('blur',()=>dragLook=false)
 init().catch(e=>{$('start').textContent='Load error · '+e.message;console.error(e)})
