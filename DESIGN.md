@@ -1,4 +1,4 @@
-# Tiger Rush — The Last Keeper
+# t37 — The Last Keeper
 
 In rescue modes, quiet guiding at 6–11 m builds 20 trust per second. Noise above 7, a bolt or crowding below 3 m drains 10 per second until a full charge is earned. Full trust is banked until the keeper stops in quiet at 3–14 m with stress at least 50. The whistle spends the charge to remove an extra 12 stress per second for up to two seconds. Movement, noise, a bolt or losing range interrupts it. Versus keeps human control.
 

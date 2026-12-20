@@ -1,4 +1,4 @@
-# Tiger Rush · The Last Keeper
+# t37 · The Last Keeper
 
 **Prepare** · Open Chase.html in Chrome or Edge. Select Quick rescue for the two-minute slot. Forest Search is the default and can take the full three minutes. Check sound, graphics and input, then return to the title. Keep the mouse free and a second offline copy ready. Aim for two minutes including the briefing. Allow up to three minutes only if the host confirms the longer slot.
 
