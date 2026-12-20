@@ -27,8 +27,8 @@ export function showCoach(distance,{expedition,station,bolting,followGuide,keys,
   :station?'Release Walk · '+($('calm').hidden?'Send crew to ':'Quiet ')+station
   :stress>=50?'Stop and give her quiet until stress falls below 50.'
   :distance<3?'Hold ↓ to back away.'
-  :distance>14?'Walk closer to Maya.'
-  :!active?'Click Guide to call Maya home.'
+  :distance>14?'Walk closer to the tiger.'
+  :!active?'Click Guide to call the tiger home.'
   :distance<6?'Release Walk and give her room.'
   :distance>=12&&!moving?'Hold Walk to stay in range.'
   :expedition&&!moving&&distance>=8.4?'Hold Walk to follow the bend.'

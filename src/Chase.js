@@ -176,7 +176,7 @@ let shade=canvas(128),grad=shade.createRadialGradient(64,64,0,64,64,64);grad.add
 let shadowMat=new T.MeshBasicMaterial({color:0x000000,fog:false,opacity:.70,map:new T.CanvasTexture(shade.canvas),transparent:true,depthWrite:false})
 function shadow(x,z,w,d,parent=S){let o=mesh(new T.PlaneGeometry(w,d),shadowMat,x,.026,z,parent);o.rotation.x=-pi/2;return o}
 let shadeGeo=new T.PlaneGeometry()
-const points=[[0,16,'Forest threshold','Maya leaves the wildlife rescue centre.'],[-15,5,'Dry forest','The search expands into dense scrub.'],[-22,-15,'Bamboo grove','Teams comb the forest with elephants.'],[0,-22,'Rocky ridge','The forest offers cover near the city.'],[18,-14,'Eastern trail','Search teams follow signs in the undergrowth.'],[22,6,'Camera clearing','Camera images confirm Maya is still in the forest.'],[6,2,'Deep cover','An attempted recovery leaves Maya still at large.'],[-8.52,-9,'Water hole','Rescuers close in near a new water source.']]
+const points=[[0,16,'Forest threshold','The tiger leaves the wildlife rescue centre.'],[-15,5,'Dry forest','The search expands into dense scrub.'],[-22,-15,'Bamboo grove','Teams comb the forest with elephants.'],[0,-22,'Rocky ridge','The forest offers cover near the city.'],[18,-14,'Eastern trail','Search teams follow signs in the undergrowth.'],[22,6,'Camera clearing','Camera images confirm the tiger is still in the forest.'],[6,2,'Deep cover','An attempted recovery leaves the tiger still at large.'],[-8.52,-9,'Water hole','Rescuers close in near a new water source.']]
 const patrol=[[0,-45],[-22,-45],[-22,-31],[0,-31]]
 function northTrail(x,z){
  return z< -14&&((Math.abs(x)<3.6||Math.abs(x+22)<3.6)&&z> -49||x> -25&&x<3&&(Math.abs(z+45)<3.6||Math.abs(z+31)<3.6))
@@ -1392,7 +1392,7 @@ function savePhoto(){
  drawWorld()
  $('view').toBlob(file=>{
  if(!file)return
- let a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='Maya-'+seasons[lightIndex].replace(' ','-')+'-'+Date.now()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ let a=document.createElement('a');a.href=URL.createObjectURL(file);a.download='Tiger-'+seasons[lightIndex].replace(' ','-')+'-'+Date.now()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
  },'image/png')
 }
 $('savePhoto').onclick=savePhoto
@@ -1540,7 +1540,7 @@ onblur=()=>{keys={};drag=false;if(live&&!done)pauseGame(true)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame(true)})
 $('solo').onclick=()=>{solo=true;start(false)}
 $('quality').onchange=()=>{let q=+$('quality').value;R.setPixelRatio(q);sun.castShadow=q>.7;layers();resize()}
-function start(a){if(live)return;loadResidents();keys={};time=-11;last=0;walk.reset().play();walk.weight=0;motions.Stand.weight=1;try{ac??=new AudioContext();forestAudio()}catch{};auto=a;live=true;layers();document.body.classList.add(auto?'film':solo?'solo':'team');$('cover').hidden=true;$('hud').hidden=false;pos.set(0,0,30);resize();$('order').textContent=a?'Story mode · Automatic guidance':solo?'Solo • Follow the arrow to six stops and drink on day eight.':'Click inside the gold circle. Keep your guide there until Maya arrives.'}
+function start(a){if(live)return;loadResidents();keys={};time=-11;last=0;walk.reset().play();walk.weight=0;motions.Stand.weight=1;try{ac??=new AudioContext();forestAudio()}catch{};auto=a;live=true;layers();document.body.classList.add(auto?'film':solo?'solo':'team');$('cover').hidden=true;$('hud').hidden=false;pos.set(0,0,30);resize();$('order').textContent=a?'Story mode · Automatic guidance':solo?'Solo • Follow the arrow to six stops and drink on day eight.':'Click inside the gold circle. Keep your guide there until the tiger arrives.'}
 $('start').onclick=()=>start(false);$('film').onclick=()=>start(true);$('home').onclick=()=>location.reload()
 let wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 let ambience,stepSample
@@ -1776,7 +1776,7 @@ if(f<.195){
  C.position.set(-1.2+f*5,9.3-13*f,19.7+f*20)
  C.lookAt(0,1.42,32.3)
 }
-$('day').textContent='05 DECEMBER   /   DRAMATIZED ESCAPE';$('chapter').textContent=f<.45?'Inside the rescue yard':'Into the forest';$('story').textContent='The exact way Maya got out remains unconfirmed.';$('clock').textContent='03:00';map(0,16);drawWorld();return}
+$('day').textContent='05 DECEMBER   /   DRAMATIZED ESCAPE';$('chapter').textContent=f<.45?'Inside the rescue yard':'Into the forest';$('story').textContent='The exact way the tiger got out remains unconfirmed.';$('clock').textContent='03:00';map(0,16);drawWorld();return}
 if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;walk.weight=0;mix.update(0);ground()}if(search){pos.set(-9-Math.random()*10,0,-45);seedTrail()}else if(expedition)pos.set(-18.65,0,-5.43);else pos.set(0,0,duel?16:explore?30:20);dt=Math.min(dt,time)};let i=explore?0:Math.floor(time/22.5),u=time%22.5/22.5
  if(!explore&&!auto&&time<180&&links>=6&&checked[7]&&waterDone)time=180,i=8
  if(!explore&&time>=180&&!auto&&(links<6||!checked[7]||!waterDone)){
@@ -1936,7 +1936,7 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  $('energy').style.background=winded?'#ff935f':'#88e3bc'
  $('power').textContent=winded?'Recovering':Math.round(energy)+'%'
  for(let k=0;k<8;k++)$('steps').children[k].className=checked[k]?'confirmed':k===i?'current':k<i?'missed':''
-  $('status').textContent=linked?'Contact confirmed.':valid?'Guide placed. Bring Maya into the circle.':mark?'Guide outside target. Click closer.':'Waiting for a guide.'
+  $('status').textContent=linked?'Contact confirmed.':valid?'Guide placed. Bring the tiger into the circle.':mark?'Guide outside target. Click closer.':'Waiting for a guide.'
  $('score').textContent='Tiger  '+visits+'/8     •     Team  '+links+'/8     •     '+Math.ceil(22.5-u*22.5)+'s left today'
  $('goal').textContent=hit?'Reached · '+title:title+'  /  '+Math.round(dist)+' m'
  $('arrow').style.transform='rotate('+(-wrap(aim-heading))+'rad)'
@@ -1988,7 +1988,7 @@ if(idx===-1){rail.position.y=3.15;if(time<.1&&dt===0){motions.Stand.weight=1;wal
  C.position.set(pos.x-radius*Math.cos(pitch)*Math.sin(a)+shakeX,auto?1.1+1.05*u:Math.max(.24,1.23+radius*.116+body.position.y*.47+Math.sin(pitch)*radius-tigerLandDip+shakeY),pos.z-radius*Math.cos(pitch)*Math.cos(a));C.lookAt(pos.clone().addScaledVector(f,photograph?0:auto?.23:.52).add(new V(0,.81+body.position.y*.46,0)))}
  clipCamera()
  }else{
- if(idx!==8){for(let f of flock)f.bird.visible=false;sparks.visible=false;sun.color.set(0xffdfae);S.fog.density=.022;for(let a of lamps)a.intensity=3;$('toast').hidden=true;rail.visible=false;drone.visible=false;body.position.y=body.rotation.x=0;body.scale.y=1;idx=8;target.visible=guide.visible=false;tiger.visible=true;heading=pi;pos.set(-8.52,0,-9);ground();$('chapter').textContent='Back into care';$('day').textContent='13 DEC   /   EARLY MORNING';$('story').textContent='Teams secure Maya near water and return her to the rescue centre.';$('foot').hidden=true;$('status').textContent='Recovery complete';$('order').textContent='Transport to veterinary care';$('score').textContent=links+' / 8 coordinated arrivals';mark=null}
+ if(idx!==8){for(let f of flock)f.bird.visible=false;sparks.visible=false;sun.color.set(0xffdfae);S.fog.density=.022;for(let a of lamps)a.intensity=3;$('toast').hidden=true;rail.visible=false;drone.visible=false;body.position.y=body.rotation.x=0;body.scale.y=1;idx=8;target.visible=guide.visible=false;tiger.visible=true;heading=pi;pos.set(-8.52,0,-9);ground();$('chapter').textContent='Back into care';$('day').textContent='13 DEC   /   EARLY MORNING';$('story').textContent='Teams secure the tiger near water and return her to the rescue centre.';$('foot').hidden=true;$('status').textContent='Recovery complete';$('order').textContent='Transport to veterinary care';$('score').textContent=links+' / 8 coordinated arrivals';mark=null}
  let t=time-180
  heavens.uniforms.dusk.value=0;S.background.set(0xfad8ae);S.fog.color.copy(S.background);sun.intensity=2.1;sky.intensity=1.74
  sun.target.position.set(0,0,23);sun.position.set(-19,23,36)
@@ -2264,7 +2264,7 @@ function newestPrint(range){
  return best
 }
 function readTrail(scan){
- if(observing||found&&pos.distanceTo(ranger)<=15){say('Maya in range · follow quietly');return}
+ if(observing||found&&pos.distanceTo(ranger)<=15){say('Tiger in range · follow quietly');return}
  if(scan&&time<scannerAt){say('Scan ready in '+Math.ceil(scannerAt-time)+' s · E to inspect');return}
  const m=newestPrint(scan?19:3)
  if(!m){say(scan?'No tracks within 19 m · try the next bend':'Move within 3 m of a print');return}
@@ -2315,7 +2315,7 @@ let humanTiger=false, guiding=false, disturbance=0
 const careRange=8
 // Act boundaries use the match clock, independent of frame rate and pauses.
 let act=0,trafficGain
-const actTitles=['Find Maya · morning mist','Guide her home','Hunger · watch the west road','Dawn traffic · bolt at 85']
+const actTitles=['Find the tiger · morning mist','Guide her home','Hunger · watch the west road','Dawn traffic · bolt at 85']
 function boltLimit(){return act===4?85:100}
 function tigerPace(){return act===1?.78:act>=3?1.22:1}
 function trafficAt(x){
@@ -2338,7 +2338,7 @@ function paceMatch(){
  if(next!==act){
   act=next;mapNext=0
   hudText('actLabel',act+' / 4   '+actTitles[act-1])
- if(act===3)say(humanTiger?'Hunger · watch the road':'Vet ready · guide Maya away from town',4)
+ if(act===3)say(humanTiger?'Hunger · watch the road':'Vet ready · guide the tiger away from town',4)
  if(act===4)say('Final 30s · traffic rising · bolts at 85',5)
   $('remain').classList.toggle('lastAct',act===4)
   if(act>1)cue(330+act*60)
@@ -2371,7 +2371,7 @@ function pressure(amount){
  skills.underPressure=false;stress=60;hearts--;boltUntil=time+2;still=0
  resting=false;voice=jump=dashEnd=-10
  if(!hearts)finishMatch('Welfare failure')
- else say('Maya bolted · give her space',2)
+ else say('The tiger bolted · give her space',2)
 }
 // All distances are horizontal metres. Strength is stress per second at source.
 // One crew can quiet one noise source at a time. Both use the same
@@ -2448,7 +2448,7 @@ function keeperCall(dt,stride){
   cue(784);cue(587,.21)
  }
  const calling=time<callUntil
- hudText('bondText',calling?'Maya hears you · stay still':trust===100?'Trust full · stop to calm her':'Trust '+Math.floor(trust)+'% · quiet at 6–11 m')
+ hudText('bondText',calling?'The tiger hears you · stay still':trust===100?'Trust full · stop to calm her':'Trust '+Math.floor(trust)+'% · quiet at 6–11 m')
  $('bondFill').style.width=trust+'%'
  return calling?12:0
 }
@@ -2568,14 +2568,14 @@ function drawCalm(flying){
  mark(ranger,'#fff','You',5)
  c.save();c.translate(150+ranger.x*4,150+ranger.z*4);c.rotate(-pan)
  c.fillStyle='#fff';c.strokeStyle='#122d23';c.lineWidth=2;c.beginPath();c.moveTo(-6,6);c.lineTo(0,18);c.lineTo(6,6);c.closePath();c.stroke();c.fill();c.restore()
- if(!humanTiger&&(!search||found&&pos.distanceTo(ranger)<15)||observing)mark(pos,'#ffcf61','Maya')
+ if(!humanTiger&&(!search||found&&pos.distanceTo(ranger)<15)||observing)mark(pos,'#ffcf61','Tiger')
  else if(time<tagUntil)mark(ping,'#ffcf61',tracking?'Print':'Last')
  c.restore()
  hudText('mapLegend',tracking?'Gold = estimated search area':'Orange = pressure · Blue = sight')
  hudText('trend',tracking?trackReport():transfer>=0?'Crew moving to '+stations[transfer].name:trafficAt(pos.x)>7?'Road noise · move east':disturbance>7?'Stress rising':'Quiet · recovering')
 }
 function eligibility(){
- if(biteTime>0)return 'Back away from Maya'
+ if(biteTime>0)return 'Back away from Tiger'
  if(!humanTiger&&time<120)return 'Vet arrives in '+Math.ceil(120-time)+'s'
  if(interventionUsed)return 'Intervention used'
  if(time<boltUntil||stress>=50)return 'Wait for stress below 50'
@@ -2738,7 +2738,7 @@ function launchMatch(){
   el.hidden=false;el.textContent='Quiet '+p.name+' · '+(i+3)
   el.onclick=()=>dispatchCrew(i)
  })
- $('roleName').textContent=expedition?'01 / MAYA · EXPEDITION':humanTiger?'01 / MAYA · EVADE':'01 / MAYA'
+ $('roleName').textContent=expedition?'01 / TIGER · EXPEDITION':humanTiger?'01 / TIGER · EVADE':'01 / TIGER'
  $('guideBtn').hidden=humanTiger
  $('fieldKeys').textContent=humanTiger?'Arrows · R Shift sprint · Space jump · C hide':search?'WASD · Shift sprint · M map · F mouse look':'V camera · M map · G guide'
  duel=true;explore=true;solo=true;start(false);time=0;gateZone.visible=townLine.visible=true
@@ -2800,12 +2800,12 @@ function tool(k){
  if(k==='KeyK')intervene()
 }
 const explanations={
- 'Guided home':'You whistle twice. Maya steps through the gate. A small head rises from the grass and her cub runs to meet her.',
- 'Sedated safely':'The vet takes over. Inside the enclosure, a keeper stays with her cub until Maya wakes.',
- 'Timeout':'Three minutes elapsed before Maya reached safety.',
- 'Ranger bitten':'Maya bit the ranger. The team called off the rescue. Stay at least 3 m away and retreat at the growl.',
- 'Town breach':'Maya crossed the western road boundary.',
- 'Welfare failure':'Three bolts exhausted Maya. The team stopped the rescue for her welfare.'
+ 'Guided home':'You whistle twice. The tiger steps through the gate. A small head rises from the grass and her cub runs to meet her.',
+ 'Sedated safely':'The vet takes over. Inside the enclosure, a keeper stays with her cub until the tiger wakes.',
+ 'Timeout':'Three minutes elapsed before the tiger reached safety.',
+ 'Ranger bitten':'The tiger bit the ranger. The team called off the rescue. Stay at least 3 m away and retreat at the growl.',
+ 'Town breach':'The tiger crossed the western road boundary.',
+ 'Welfare failure':'Three bolts exhausted the tiger. The team stopped the rescue for her welfare.'
 }
 let clockArmed=false,deadlineHandle
 function expireMatch(){
@@ -2819,7 +2819,7 @@ function finishMatch(result){
  ambience?.stop();if(ac)ac.suspend().catch(()=>{})
  $('versus').hidden=true
  const success=result==='Guided home'||result==='Sedated safely'
- $('end').querySelector('small').textContent=success?'RESCUE COMPLETE':humanTiger&&result==='Ranger bitten'?'MAYA WINS':humanTiger&&result==='Timeout'?'Maya EVADED THE TEAM':'RESCUE FAILED'
+ $('end').querySelector('small').textContent=success?'RESCUE COMPLETE':humanTiger&&result==='Ranger bitten'?'TIGER WINS':humanTiger&&result==='Timeout'?'TIGER EVADED THE TEAM':'RESCUE FAILED'
  $('end').querySelector('h1').textContent=result
  $('end').querySelector('p').textContent=explanations[result]
  const earned=rating(success,3-hearts,skills.road)
@@ -2889,12 +2889,12 @@ function steerTiger(d,wet,now){
  if(search&&now>=boltUntil&&returnIndex<2){
   const gap=pos.distanceTo(ranger)
   if(!found&&gap<=13){
-   found=true;say('Maya spotted · Guide from 6–11 m',3);cue(660)
+   found=true;say('Tiger spotted · Guide from 6–11 m',3);cue(660)
   }
   if(found&&gap<=15){clue=null;ping.copy(pos);tagUntil=time+10}
   if(returnIndex<0){
    // Complete the forest circuit up to its western exit. A guide cannot
-   // summon Maya across the map, and a sprint at close range scares her.
+   // summon the tiger across the map, and a sprint at close range scares her.
    const [x,z]=patrol[patrolIndex]
    if(Math.hypot(x-pos.x,z-pos.z)<1.5){
     if(patrolIndex===2&&guiding)returnIndex=0
@@ -3017,7 +3017,7 @@ function updateRanger(dt){
  const dist=pos.distanceTo(ranger)
  hudText('evade',time<boltUntil?'Bolting · back away':pos.x< -25?'Town road to the west!':disturbance>7?'Too noisy · slow down':humanTiger?(concealed?'Under cover':'Evade until time runs out'):guiding?'Following the guide':stress>=50?'Give her quiet':dist>14?'Move within 14 m':dist<3?'Too close · step back':'Click Guide or hold G')
  coach(dist)
- if(!expedition)hudText('runStatus','Maya '+dist.toFixed(1)+' m away · Gate '+Math.round(Math.hypot(pos.x,pos.z-28))+' m')
+ if(!expedition)hudText('runStatus','Tiger '+dist.toFixed(1)+' m away · Gate '+Math.round(Math.hypot(pos.x,pos.z-28))+' m')
  if(search&&(!found||dist>15)){
   hudText('actLabel','01 / NORTH WOODS')
   hudText('runStatus',time<scannerAt?'Scan in '+Math.ceil(scannerAt-time)+' s · U drone':'Y scan for tracks · U drone')
@@ -3036,7 +3036,7 @@ let perspective='split'
 function selectCamera(view){
  perspective=view
  $('versus').dataset.camera=view
- $('switchCamera').textContent=({tiger:'Maya cam',lead:'Lead cam',split:'Split view'})[view]+'  ↻'
+ $('switchCamera').textContent=({tiger:'Tiger cam',lead:'Lead cam',split:'Split view'})[view]+'  ↻'
  C.fov=view==='tiger'?49:58
 }
 function cycleCamera(){
@@ -3186,13 +3186,13 @@ $('skipSleep').onclick=()=>{done=true;$('skipSleep').hidden=true}
 let followGuide=false,walkHeld=false,backStep=false
 function routeCaption(){
  const mode=$('role').value
- $('routeInfo').textContent=mode==='search'?'North woods · find Maya, then guide her home':mode==='field'?'Bamboo grove to recovery yard · 4 noise zones':mode==='versus'?'Two players · evade the rescue lead until time runs out':'Short trail · 2 noise zones · recommended for first play'
+ $('routeInfo').textContent=mode==='search'?'North woods · find the tiger, then guide her home':mode==='field'?'Bamboo grove to recovery yard · 4 noise zones':mode==='versus'?'Two players · evade the rescue lead until time runs out':'Short trail · 2 noise zones · recommended for first play'
 }
 $('role').onchange=routeCaption
 routeCaption()
 $('start').onclick=event=>{
  const hunt=$('role').value==='search',vs=$('role').value==='versus',field=$('role').value==='field'
- $('introTitle').textContent=hunt?'Search the north woods':vs?'Ranger vs Maya':field?'Maya is in the bamboo grove':'Maya knows your whistle'
+ $('introTitle').textContent=hunt?'Search the north woods':vs?'Ranger vs Tiger':field?'The tiger is in the bamboo grove':'The tiger knows your whistle'
  $('plan').textContent=vs?'Ranger uses WASD and K. Tiger uses arrows to evade for 3 minutes.':hunt?'Click Guide within 13 m. Hold Walk to follow. M opens the map.':'Click Guide. Hold Walk 3–14 m behind. Stop at noise.'
  $('briefMap').textContent=hunt?'WASD move · mouse to look. Y scans tracks. E reads prints up close.':vs?'U drone · M map. Tiger hides with C and dashes with Q.':field?'Use Map to quiet the next orange zone. One crew, four posts.':'On Map, move one crew from Trail to Gate.'
  $('briefWin').textContent=vs?'Lead wins by enclosure or safe sedation (K). Tiger wins on a bite or timeout.':'Win at the green enclosure. After two minutes, safe sedation (K) also wins.'

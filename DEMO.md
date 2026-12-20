@@ -4,7 +4,7 @@
 
 ## Before clicking Start · 20 seconds
 
-> “Maya has been missing for eight days. Her cub is waiting inside. I’m her keeper. I have three minutes to bring her home. Watch the gold bar. If I earn her trust, she remembers my whistle.”
+> “The tiger has been missing for eight days. Her cub is waiting inside. I’m her keeper. I have three minutes to bring her home. Watch the gold bar. If I earn her trust, she remembers my whistle.”
 
 ## Live play · approximately 80 seconds
 
@@ -25,6 +25,6 @@
 
 ## Optional ranger showcase
 
-With a longer slot, start Forest Search. Press M to show the last sighting and the northern loop, then M again. Use WASD and left Shift to demonstrate the ranger’s run. Follow the trail and use Y for tracks. Within 13 m, release sprint, activate Guide, and hold Walk to follow the bends. Stop when Maya needs space. Send the crew to Trail and then Gate.
+With a longer slot, start Forest Search. Press M to show the last sighting and the northern loop, then M again. Use WASD and left Shift to demonstrate the ranger’s run. Follow the trail and use Y for tracks. Within 13 m, release sprint, activate Guide, and hold Walk to follow the bends. Stop when the tiger needs space. Send the crew to Trail and then Gate.
 
 For a second player, select Local multiplayer before starting. The ranger uses WASD on the right screen. The tiger uses the arrows on the left screen. Both players share one keyboard.
