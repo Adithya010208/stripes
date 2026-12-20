@@ -1,52 +1,112 @@
-# t37 — The Last Keeper
+# Stripes
+## Seven-minute live pitch
 
-## Two-minute live presentation
+**Presenter notes**  Use one speaker and, if available, a teammate on controls. Read the paragraphs aloud. Italics are silent cues. Aim for 120–130 words per minute during the introduction and close. Leave space for the game during the middle three minutes. The match runs from 2:00 to 5:00 at most.
 
-Before your slot, load the build, select Quick Rescue and leave Start Rescue visible. Keep the offline copy ready. The cues below follow gameplay. If the outcome appears early, go straight to the result.
+*Before the clock starts, load the game, check sound, select Forest Search and wait for loading to finish. Keep the title visible. Confirm the host’s demo limit. The official guide requests three minutes on page one and scores two minutes on page two. Use DEMO.md for the shorter slot.*
 
-### 0:00–0:20 · Before clicking Start
+### 0:00–0:35 · The first choice
 
-“I’m the tiger’s keeper. Click Guide, hold Walk, and send the crew to quiet noise. Win by guiding her home or using safe sedation after two minutes. A bite, three bolts, crossing the west boundary, or three minutes without rescue means we lose.”
+*Show the title screen.*
 
-### 0:20–0:35 · Start Rescue, then Begin Rescue
+You’ve spent eight days looking for a missing tiger. At three in the morning, you finally see her between the trees. Her cub is waiting back at the enclosure. Morning traffic is about to start. You have three minutes.
 
-“Imagine it’s day eight of the Chennai search. In our story, the tiger’s cub is waiting inside. I need to get close enough for the tiger to follow, but close enough to touch her is too close.”
+So here’s your first decision. Do you run towards her?
 
-Click Guide once. Hold Walk. Release near 6 m and resume around 9 m.
+*Pause.*
 
-### 0:35–0:55 · Show distance and stress
+In Stripes, that might be the fastest way to lose her.
 
-“Watch the gap. At 3 to 14 metres, the tiger follows if stress is below 50 and the route is quiet. At 6 to 11 metres, I build trust. That earns a whistle that helps her settle if I stop somewhere quiet.”
+### 0:35–1:10 · Why this rescue
 
-### 0:55–1:15 · Stop at Trail and send the crew
+The Chennai tiger escape in the challenge brief brought together forest officers, vets, drone operators and people who lived nearby. One team’s help could complicate another’s job. A drone can help locate the tiger. Fly it too close and the noise can send her running.
 
-“I’m doing two jobs. The keeper manages distance. The coordinator moves one crew between noisy areas. A second player can handle that. The moment I send them to Gate, Trail gets loud again. Has the tiger cleared it?”
+We built a fictional rescue around that conflict. You’re the ranger who has to decide when to move and when to give her space.
 
-Wait until the tiger clears Trail before moving the crew to Gate. Use the direct dispatch button at each warning. Keep following.
+### 1:10–1:40 · What to watch
 
-### 1:15–1:35 · Explain the clock while playing
+*Point to Forest Search, then briefly show Local Multiplayer in the menu. Reselect Forest Search.*
 
-“The first 30 seconds give us mist and a slower tiger. In the final 30, traffic gets louder near the west road and the tiger bolts at 85 stress instead of 100. That makes the same mistake more expensive late in a rescue.”
+Watch the gold bar once we find her. Five seconds of quiet guiding earns a whistle. If she gets scared later, I can use that trust to calm her down. The catch is that I have to stand still. The closer we get to the deadline, the harder it becomes to take my hands off the keyboard.
 
-### 1:35–2:00 · Show the actual outcome
+### 1:40–2:00 · Rules before play
 
-If guided home, let the reunion play.
+*Deliver in one breath per sentence. Click Start after the briefing, then begin the timed match at 2:00.*
 
-“There’s the tiger’s cub. Now look at the stars. One rewards the rescue, one rewards zero bolts, and one rewards keeping road exposure to five seconds or less. A beginner reacts to the warning. A skilled team reads the gap and moves the crew before the tiger has to stop.”
+I’m the ranger. WASD moves, Y tracks, G guides. Win by guiding her through the green gate or using safe sedation after two minutes with K. A bite, three bolts, crossing the west road or running out of time ends the rescue.
 
-If the rescue fails, name the cause on screen and the decision you would change. For example, after a bite, say “I crowded the tiger. When she growled, I needed to back away beyond three metres. The rescue team has called off the attempt.”
+### 2:00–2:30 · Search
 
-## If the host allows a third minute
+*Start the match. Scan with Y. Move toward the clue. Press E near prints if available.*
 
-Keep the same briefing and complete the live match first. Use any spare time to explain the mechanic with one decision from the run.
+Right now I’ve got a whole forest and very little information. I’m using the tracker to pick a direction. Look at the ground. A print tells me where she’s been. By the time I get there, she could already be moving through the next clearing.
 
-“The challenge gave us a three-minute clock. We added a second pressure. Every second I save by rushing can cost me the trust I need to finish. You saw that at the noise posts. I could move the crew ahead, but doing it while the tiger was still at Trail would take away her quiet route.”
+*Let the audience hear the game. Follow the trail.*
 
-“We drew on the coordination behind the Chennai search. The keeper can steady the tiger, the crew can quiet a route, and a vet can intervene under strict game conditions. The player has to decide when each kind of help is useful. That’s what makes this a rescue.”
+### 2:30–3:15 · Make contact
 
-## Quick answers if asked
+*Approach within 13 metres. Once spotted, hold G or click Guide. Aim for a gap of 6–11 metres. If still searching, say the alternate line below and save the main paragraph for contact.*
 
-- **Veterinary option** — In Quick Rescue the vet becomes available at 120 seconds. The tiger must be still for one second on land, within 8 m, below 50 stress, with a clear path. Stop sprinting and wait at least 0.28 seconds. K requests the single intervention. An unsuccessful attempt after availability spends it and adds stress.
-- **Bite** — Inside 3 m, retreat at the growl. Reaching 3 m cancels the attack.
-- **Implementation** — Three.js and WebGL, rule-based tiger behaviour, a spatial noise model, and a browser build with an offline version. The story and welfare thresholds are fictional.
-- **Timing** — Section 4 calls for a three-minute live demo. Section 5 scores a two-minute live demo. Confirm the slot with the host. Rehearse the complete Quick Rescue on the presentation laptop. Never substitute a recording for ordinary live play.
+There she is. Watch the distance. She’ll follow between three and fourteen metres when the path is quiet and her stress is below fifty. I’m aiming for a smaller window, six to eleven. That gives me room to react if she turns, and it builds trust.
+
+*Let the bar fill. Pause for the two notes.*
+
+That sound means I’ve earned a whistle. I can carry it with me for the rest of the rescue until I need it.
+
+*If still searching — “Every second I spend looking comes out of the time I’ll have to guide her back. I’m checking the next clearing before I commit to another sprint.”*
+
+### 3:15–4:00 · Show the trade-off
+
+*Follow the route. Point to stress and welfare hearts. With full trust and stress at 50 or more, stop in quiet within 3–14 metres for two seconds. Never provoke a bolt for the demo.*
+
+See those three hearts? Each time she panics and bolts, I lose one. I can save a few seconds by sprinting, but I might spend twice that long getting her calm enough to follow again.
+
+At fifty stress she stops following. If I’ve earned her trust, standing still in a quiet spot triggers the whistle. I need to stay still for two seconds to get the full effect.
+
+*Let the audience watch the next turn without narration.*
+
+### 4:00–4:30 · The second way home
+
+*Check the vet prompt. Keep guiding unless the game confirms a safe intervention.*
+
+The vet is available now. I get one attempt. She needs to be still for a second, within eight metres, below fifty stress, with a clear line of sight. A mistimed attempt adds thirty-five stress and spends my chance. If the gate is within reach, I’d love to get her there on foot.
+
+### 4:30–5:00 · Final thirty seconds
+
+*Point to the changed stress limit. Play through to the automatic result.*
+
+Listen to the traffic. Earlier, she bolted at a hundred stress. Now it’s eighty-five. The very same move I could afford in the first thirty seconds might cost us our last heart now.
+
+*Stop talking and finish. If the match ends early, move straight to the result. Use the spare time to describe one choice you made and what changed on screen. Skip any events that never happened.*
+
+### 5:00–5:35 · Read the result
+
+*Choose one opening line and point to the actual result.*
+
+- **Guided home** — She’s through the gate. We get to see her reunited with her cub.
+- **Sedated safely** — The vet secured her safely. We met the recovery conditions before the clock ran out.
+- **Loss** — We lost this rescue. Here’s the reason the game gave us. *Read the outcome and identify one earlier decision you would change.*
+
+Now look at the three ratings. Rescued, Gentle and Safe. They give me three questions to take into the next attempt. Did I bring her home? How much panic did I cause? How close did we come to putting people at risk?
+
+### 5:35–6:15 · Two players, two perspectives
+
+*Show Local Multiplayer in the menu if convenient. Leave the second match unstarted.*
+
+In Local Multiplayer, two players share one keyboard. I’m still the ranger, using WASD. The other player uses the arrow keys to move, C to hide and Q to dash.
+
+They can win by staying free until the clock runs out. That patch of cover I walked past might be hiding someone waiting for me to look away. As the ranger, I have to read a player’s intentions.
+
+### 6:15–7:00 · What mastery looks like
+
+Think back to that first question. Do you run towards her?
+
+At first, I watch the distance between us. On the next run, I’m watching the bend ahead. If she turns there, will I crowd her? Can I earn the whistle before we reach the noisy stretch? Can I get her through the gate without spending a single heart?
+
+Picture the last ten seconds. You can see the gate. Every instinct says run.
+
+*Pause.*
+
+And the best move you can make is to stand still.
+
+That’s Stripes. Thank you.

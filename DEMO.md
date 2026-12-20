@@ -1,30 +1,29 @@
-# t37 · The Last Keeper
+# Stripes · Two-minute live demo
 
-**Prepare** · Open Chase.html in Chrome or Edge. Select Quick rescue for the two-minute slot. Forest Search is the default and can take the full three minutes. Check sound, graphics and input, then return to the title. Keep the mouse free and a second offline copy ready. Aim for two minutes including the briefing. Allow up to three minutes only if the host confirms the longer slot.
+*Use this only if the host enforces the two-minute window on page two of the official rulebook. A full match can take three minutes. Confirm whether the host wants the full match before starting. For the seven-minute presentation, use JUDGES-PITCH.md.*
 
-## Before clicking Start · 20 seconds
+*Load Forest Search and check sound and controls before the slot. Read only the spoken paragraphs.*
 
-> “The tiger has been missing for eight days. Her cub is waiting inside. I’m her keeper. I have three minutes to bring her home. Watch the gold bar. If I earn her trust, she remembers my whistle.”
+## 0:00–0:20 · Before Start
 
-## Live play · approximately 80 seconds
+I’m the ranger. WASD moves, Y tracks, G guides. Win by guiding her through the green gate or using safe sedation after two minutes with K. A bite, three bolts, crossing the west road or running out of time ends the rescue.
 
-| Cue | Action and narration |
-| --- | --- |
-| Start | Select **Start rescue**. Point out the two roles. “I’ll handle both. The lead needs to stay close without adding noise. The guide needs to keep the route quiet.” Select **Begin rescue**. |
-| Find her | Click **Guide** once. Hold **Walk**. Release near 6 m and resume around 9 m. “Below 50 stress she follows. Mist and slower movement give us time to find her.” |
-| First warning | Release Walk. Press **M**, then **Quiet Grove** (Quick rescue starts at Trail). “Orange shows noise. One crew can quiet one place. If I move them too soon the trail gets loud again.” |
-| At each bend | Wait for arrival. Repeat at Bend and Trail. Press V to show the lead camera. |
-| Gate warning | Follow quietly. Release Walk at the warning. Choose **Map → Quiet Gate**. Keep following if needed. “A skilled guide changes zones after the tiger clears the first one. We can also observe from 7–18 metres with the drone without adding rotor noise.” |
-| Result | Show the outcome, welfare and stars. “A clean rescue has no bolts and at most five seconds near the west road.” |
+## 0:20–0:50 · Find her
 
-## Close · 20 seconds
+*Start live play. Scan with Y, follow the clue and inspect nearby tracks with E.*
 
-“If we take longer, hunger pulls her west after two minutes. The vet becomes available for one safe intervention within eight metres, clear path, below 50 stress and still for one second. In the last 30 seconds traffic raises stress and she bolts at 85 instead of 100. A human tiger wins only by evading until timeout.”
+Stripes takes the eight-day Chennai search and gives us three minutes. These prints tell me where the tiger was. The longer I spend following old evidence, the less time I have to bring her home.
 
-**Recovery** · If too close, back up with S. If too far, approach quietly. Tools and Map keep the clock running. Use Performance on slower machines. If the file fails, run npm start and open http://127.0.0.1:8750/. Switch laptops if WebGL2 fails. Keep any recording strictly for emergencies. Show the live result before starting another match.
+## 0:50–1:30 · Earn trust
 
-## Optional ranger showcase
+*Move within 13 metres. When spotted, hold G and keep a 6–11 metre gap. If still tracking, describe the next clue and explain the goal.*
 
-With a longer slot, start Forest Search. Press M to show the last sighting and the northern loop, then M again. Use WASD and left Shift to demonstrate the ranger’s run. Follow the trail and use Y for tracks. Within 13 m, release sprint, activate Guide, and hold Walk to follow the bends. Stop when the tiger needs space. Send the crew to Trail and then Gate.
+A beginner might sprint straight at her. I want five quiet seconds between six and eleven metres. That earns a whistle. When stress reaches fifty, she stops following. If I stand still near her in a quiet spot, the whistle can calm her down.
 
-For a second player, select Local multiplayer before starting. The ranger uses WASD on the right screen. The tiger uses the arrows on the left screen. Both players share one keyboard.
+*Leave room for the two-note sound. Keep playing.*
+
+## 1:30–2:00 · Close
+
+In the last thirty seconds, traffic rises and the panic threshold drops from a hundred to eighty-five. That’s why I want to earn trust early. The clock tells me to hurry. The tiger gives me a reason to slow down.
+
+*If the result appears, read it and point to the hearts. Otherwise state that the match is still live and ends automatically at three minutes. Respect the host’s cutoff. If the build fails, switch to a tested local copy. Use a recording only for an emergency.*

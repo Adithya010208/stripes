@@ -1,16 +1,16 @@
-# t37 — The Last Keeper
+# Stripes
 
-the tiger has been missing for eight days. As her keeper, bring her back to her cub before morning traffic starts. This is a fictional rescue story.
+The tiger has been missing for eight days. As her keeper, bring her back to her cub before morning traffic starts. This is a fictional rescue story.
 
 Guide quietly at 6–11 m for five seconds to earn a two-note whistle. Once the gold bar fills, the call is saved. At 50 stress or above, quiet the area and stand still within 3–14 m. The keeper whistles automatically. Stay still for two seconds to get the full calming effect. Guiding the tiger through the gate unlocks the reunion scene.
 
-Guide the tiger back to the recovery enclosure in three minutes. Play solo, share rescue duties on one keyboard, or choose a human tiger in versus mode. The arena and welfare mechanics are fictional.
+Guide the tiger back to the recovery enclosure in three minutes. Play Forest Search solo or share one keyboard in Local Multiplayer. The arena and welfare mechanics are fictional.
 
 ![Expedition rescue](preview.jpg)
 
 ## Live demo
 
-Follow the [one-page demo script](DEMO.md) for a short rescue and backup plan. Keep both builds private while the seven model licenses in [CREDITS.txt](CREDITS.txt) remain unverified.
+Use the [seven-minute pitch](JUDGES-PITCH.md) or the [two-minute demo script](DEMO.md). Keep both builds private while the seven model licenses in [CREDITS.txt](CREDITS.txt) remain unverified.
 
 ## Forest Search
 
